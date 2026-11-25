@@ -55,7 +55,7 @@ function moonToday(o,date){
  var rise=nextEv(A.Body.Moon,+1,o,date), set=nextEv(A.Body.Moon,-1,o,date);
  var nf=null,nn=null; try{nf=A.SearchMoonPhase(180,date,40).date;nn=A.SearchMoonPhase(0,date,40).date;}catch(e){}
  var nextBig=null; if(nf&&nn){nextBig=nf<nn?{name:'Full moon',date:nf}:{name:'New moon',date:nn};}
- var daysTo=nextBig?Math.max(0,Math.round((nextBig.date-date)/86400000)):null;
+ var daysTo=null;if(nextBig){var _nd=(window.WFE&&window.WFE.nightOf)?window.WFE.nightOf(nextBig.date):nextBig.date;var _a=new Date(_nd.getFullYear(),_nd.getMonth(),_nd.getDate()),_b=new Date(date.getFullYear(),date.getMonth(),date.getDate());daysTo=Math.max(0,Math.round((_a-_b)/86400000));}
  var isUp=m.alt>0;
  return {phase:(il<3?'New moon':(il>97?'Full moon':phaseName(deg))),illum:il,deg:deg,az:m.az,alt:m.alt,dir:dirName(m.az),up:isUp,rise:rise,set:set,riseTxt:fmtWhen(rise,date),setTxt:fmtWhen(set,date),L:L,rot:q,note:moonNote(il),next:nextBig?(nextBig.name+' in '+daysTo+(daysTo===1?' day':' days')):'',sunAlt:s.alt};
 }
