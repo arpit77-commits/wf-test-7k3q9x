@@ -53,7 +53,7 @@
 <button class="press" onClick="{{closeCard}}" aria-label="Close" style="flex:none;width:32px;height:32px;margin:-4px -6px -4px 0;border:0;background:none;color:var(--wf-ink-2);display:flex;align-items:center;justify-content:center;padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="t-small i2" style="font-weight:300">{{selDesc}}</div>
 <div style="display:flex;gap:8px;margin-top:auto"><span class="t-label nw" style="padding:6px 12px;border-radius:16px;background:var(--wf-fill);font-weight:500">{{selChip1}}</span><span class="t-label nw" style="padding:6px 12px;border-radius:16px;background:var(--wf-fill);font-weight:500">{{selChip2}}</span></div>
-<sc-if value="{{showLook}}" hint-placeholder-val="{{false}}"><button class="fg press btn-pill" onClick="{{openLens}}" style="width:100%;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500">Closer look <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></sc-if>
+<sc-if value="{{showLook}}" hint-placeholder-val="{{false}}"><button class="fg press btn-pill" onClick="{{openLens}}" style="width:100%;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500">{{lookLabel}} <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></sc-if>
 <sc-if value="{{showMoon}}" hint-placeholder-val="{{false}}"><a class="fg press btn-pill" href="Moon.dc.html" onClick="{{toMoon}}" style="width:100%;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;color:inherit">Open the Moon <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></sc-if>
 </div>
 
@@ -531,11 +531,27 @@ class Component extends DCLogic {
     this.lensT = setTimeout(() => {
       const cv = document.getElementById('lens_cv'); if (!cv || !window.WishfallPlanet) return; if (this.lp) { this.lp.dispose(); this.lp = null; }
       const TX = { mer: './a/c_pl_mercury.jpg', ven: './a/c_pl_venus.jpg', mar: './a/c_pl_mars.jpg', jup: './a/c_pl_jupiter.jpg', sat: './a/c_pl_saturn.jpg' };
-      const opt = { canvas: cv, tex: TX[id], atmo: { mer: 0, ven: 0.5, mar: 0.12, jup: 0.25, sat: 0.2 }[id], spin: id === 'jup' ? 0.1 : 0.05 };
+      const opt = { canvas: cv, tex: TX[id], atmo: { mer: 0, ven: 0.5, mar: 0.12, jup: 0.25, sat: 0.2 }[id], spin: id === 'jup' ? 0.1 : 0.05, interactive: true, keepCanvas: true };
       if (id === 'sat') { opt.ring = './a/c_pl_ring.jpg'; opt.ringAlpha = './a/c_pl_ringa.png'; }
       this.lp = window.WishfallPlanet.create(opt);
       if (this.lp) { this.lp.set({ L: d.L, pa: d.pa, b: d.b }); this.lp.start(); setTimeout(() => cv.classList.add('on'), 80); }
     }, 90);
+  }
+  openCon3d(name, cinfo) {
+    // constellation in 3D: its stars at their real distances (loaded only when first asked for)
+    const go = () => {
+      const C3 = window.WishfallConst3D; if (!C3 || !C3.has(name)) return;
+      const inf = C3.info(name), ly = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : v);
+      const nm = (st) => st[5] || 'a fainter star';
+      const ci = cinfo || ['', ''];
+      this.setState({ lens: 'con', lensD: { name: name, sub: ci[0] ? ci[0] + ' · its stars in 3D' : 'Its stars in 3D', tiles: [{ label: 'Nearest', value: ly(inf.near[2]), unit: 'ly', sub: nm(inf.near) }, { label: 'Farthest', value: ly(inf.far[2]), unit: 'ly', sub: nm(inf.far) }, { label: 'Stars', value: inf.stars, unit: '', sub: 'in the pattern' }],
+        text: 'From Earth these stars look like one shape, but they are not close together: the farthest is ' + Math.max(2, Math.round(inf.far[2] / Math.max(1, inf.near[2]))) + ' times as far away as the nearest. Drag to fly around them and watch the shape fall apart. Double tap to come back to the view from Earth.',
+        chipA: 'ly = light-years', chipB: 'Distances: HYG catalogue', moons: [], jup: false } });
+      clearTimeout(this.lensT);
+      this.lensT = setTimeout(() => { const cv = document.getElementById('lens_cv'); if (!cv) return; if (this.lp) { this.lp.dispose(); this.lp = null; } this.lp = C3.create({ canvas: cv, name: name }); if (this.lp) setTimeout(() => cv.classList.add('on'), 80); }, 90);
+    };
+    if (window.WishfallConst3D) go();
+    else { const sc = document.createElement('script'); sc.src = './a/wishfall-const3d.js'; sc.onload = go; document.head.appendChild(sc); }
   }
   closeLens() {
     const cv = document.getElementById('lens_cv'); if (cv) cv.classList.remove('on');
@@ -553,7 +569,7 @@ class Component extends DCLogic {
     const con = s.selCon != null && this.sky && this.sky.labels ? this.sky.labels[s.selCon] : null;
     const ci = con ? CINFO[con.name] : null; const caa = con ? this.sky.eqAz(con.ra, con.dec) : null;
     const objs = this.objs || []; const sel0 = objs.filter((x) => x.id === s.sel)[0]; const sel = con ? null : sel0;
-    const isPl = !!sel && sel.pl >= 1; const isMoon = !!sel && sel.id === 'moon'; const btn = isPl || isMoon;
+    const isPl = !!sel && sel.pl >= 1; const isMoon = !!sel && sel.id === 'moon'; const con3d = !!con && !/^(Camelopardalis|Phoenix)$/.test(con.name); const btn = isPl || isMoon || con3d;
     const ld = s.lensD || { tiles: [], moons: [], name: '', sub: '', text: '', chipA: '', chipB: '' };
     const q = (s.q || '').trim().toLowerCase();
     const res = objs.filter((o) => q ? (o.name + ' ' + (o.kw || '')).toLowerCase().indexOf(q) >= 0 : !(o.nw || o.lbl === 1)).sort((a, b) => (b.alt > 0) - (a.alt > 0) || (a.pl >= 0 ? 0 : 1) - (b.pl >= 0 ? 0 : 1) || b.alt - a.alt).slice(0, q ? 80 : 400);
@@ -572,8 +588,8 @@ class Component extends DCLogic {
       closeCard: () => this.closeSel(),
       selName: con ? con.name : (sel ? sel.name : ''), selFs: (() => { const n = (con ? con.name : (sel ? sel.name : '')) || '', t = (con ? ci[0] : (sel ? sel.tag : '')) || ''; return Math.max(19, Math.min(28, Math.floor((300 - t.length * 8 - 8) / (n.length * 0.56 || 1)))) + 'px'; })(), selTag: con ? ci[0] : (sel ? sel.tag : ''), selTagColor: con ? '#cfe0ff' : (sel ? sel.tagColor : '#fff'), selDesc: con ? ci[1] + (caa.alt > 0 ? '' : ' It is below the horizon right now, so you cannot see it yet.') : (sel ? sel.desc : ''),
       selChip1: con ? 'Best in ' + bestMonth(con.ra) : (sel ? sel.chip1 : ''), selChip2: con ? (caa.alt > 0 ? Math.round(caa.alt) + '° high · ' + abbr(caa.az) : 'Below the horizon') : (sel ? (sel.alt > 0 ? Math.round(sel.alt) + '° high · ' + abbr(sel.az) : 'Below the horizon') : ''),
-      cardTop: btn ? 516 : 568, cardH: (btn || (!!sel && sel.id === 'sun')) ? 228 : 176, showLook: isPl || (!!sel && sel.id === 'sun'), showMoon: isMoon,
-      openLens: () => { if (sel && (sel.pl >= 1 || sel.id === 'sun')) this.openLens(sel.id); },
+      cardTop: btn ? 516 : 568, cardH: (btn || (!!sel && sel.id === 'sun')) ? 228 : 176, showLook: isPl || con3d || (!!sel && sel.id === 'sun'), lookLabel: con3d ? 'See it in 3D' : 'Closer look', showMoon: isMoon,
+      openLens: () => { if (con3d) this.openCon3d(con.name, ci); else if (sel && (sel.pl >= 1 || sel.id === 'sun')) this.openLens(sel.id); },
       toMoon: () => { try { localStorage.setItem('wf_moon_go', JSON.stringify({ off: 0, t: Date.now() })); } catch (er) {} try { const V = this.sky && this.sky.V; if (V && window.WFUI) window.WFUI.keep('sky_view', { az: V.az, alt: V.alt, fov: V.fov, sel: this.state.sel, selCon: this.state.selCon, prev: this.prevFov || 0 }); } catch (er) {} if (window.WFUI) window.WFUI.mark('fwd', 'sky', 'Sky.dc.html'); },
       closeLens: () => this.closeLens(),
       lensO: s.lens ? 1 : 0, lensEv: s.lens ? 'auto' : 'none', lensY: s.lens ? 0 : 24,
