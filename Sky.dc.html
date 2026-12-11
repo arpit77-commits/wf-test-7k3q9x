@@ -94,7 +94,7 @@
 </div>
 </sc-if>
 <div style="position:absolute;left:24px;right:24px;top:{{tilesTop}}px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px">
-<sc-for list="{{lensTiles}}" as="t" hint-placeholder-count="3"><div class="fg tile"><div class="t-label i3 nw">{{t.label}}</div><div class="t-value nw">{{t.value}}<span class="t-label i2" style="margin-left:2px">{{t.unit}}</span></div><div class="t-label i3" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{t.sub}}</div></div></sc-for>
+<sc-for list="{{lensTiles}}" as="t" hint-placeholder-count="3"><div class="fg tile" style="display:flex;flex-direction:column;justify-content:center"><div class="t-label i3 el">{{t.label}}</div><div class="t-value nw" style="font-size:{{t.vfs}}px">{{t.value}}<span class="t-label i2" style="margin-left:2px">{{t.unit}}</span></div><div class="t-label i3 el" style="font-size:{{t.sfs}}px">{{t.sub}}</div></div></sc-for>
 </div>
 <div class="fg card" style="position:absolute;left:24px;right:24px;top:{{lensCardTop}}px">
 <div class="t-eyebrow i2" style="letter-spacing:.14em">What to look for</div>
@@ -442,6 +442,17 @@ class Component extends DCLogic {
     const need = 32 + 32 + 8 + lines * 20 + 8 + 28 + (hasBtn ? 56 : 0) + 6 + (this._tagBelow ? 14 : 0);
     return (this._cardH = Math.max(hasBtn ? 228 : 176, need));
   }
+  // every tile keeps the same three single lines; a value or line that is too wide gets a slightly smaller font instead of being cut
+  fitTiles(tiles) {
+    const W = 82; let c = null;
+    try { c = this._mc || (this._mc = document.createElement('canvas').getContext('2d')); } catch (e) {}
+    const w = (font, t) => { if (!c) return String(t).length * (font.indexOf('24px') >= 0 ? 13 : 6.5); c.font = font; return c.measureText(String(t)).width; };
+    return (tiles || []).map((t) => {
+      const vw = w('300 24px Outfit, sans-serif', t.value) + (t.unit ? 2 + w('400 12px Outfit, sans-serif', t.unit) : 0);
+      const sw = w('400 12px Outfit, sans-serif', t.sub || '');
+      return Object.assign({}, t, { vfs: vw > W ? Math.max(17, Math.floor(24 * W / vw)) : 24, sfs: sw > W ? Math.max(10, Math.floor(120 * W / sw) / 10) : 12 });
+    });
+  }
   // where to point the view so the chosen object sits in the clear part of the screen, above the card
   viewAlt(alt, fov) {
     const cv = document.getElementById('skycv'), Hc = (cv && cv.clientHeight) || 844, ty = Math.min(330, Hc * 0.39);
@@ -472,10 +483,10 @@ class Component extends DCLogic {
     const km = { Mercury: 4879, Venus: 12104, Mars: 6779, Jupiter: 139820, Saturn: 116460 }[body];
     const dist = pe.dist, arc = km / (dist * 149597870.7) * 206265, lm = dist * 8.317, lit = Math.round(il.phase_fraction * 100);
     const h = A.Horizon(now, ob, pe.ra, pe.dec, 'normal'); const ABB = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-    const sub = h.altitude > 0 ? 'Up now · ' + Math.round(h.altitude) + '° high · ' + ABB[Math.round(h.azimuth / 22.5) % 16] : 'Below the horizon now';
     const magTxt = il.mag.toFixed(1).replace('-', '\u2212');
+    const sub = (h.altitude > 0 ? 'Up now · ' + Math.round(h.altitude) + '° high · ' + ABB[Math.round(h.azimuth / 22.5) % 16] : 'Below the horizon now') + ' · mag ' + magTxt;
     const phase = lit >= 97 ? 'Full' : lit >= 55 ? 'Gibbous' : lit >= 45 ? 'Half' : lit >= 5 ? 'Crescent' : 'Dark';
-    const tiles = [{ label: 'Distance', value: dist < 10 ? dist.toFixed(1) : Math.round(dist), unit: 'AU', sub: lm < 60 ? Math.round(lm) + ' light-min' : (lm / 60).toFixed(1) + ' light-hrs' }, { label: 'Size in sky', value: arc >= 10 ? Math.round(arc) : arc.toFixed(1), unit: '\u2033', sub: '1/' + Math.round(1865 / arc) + ' of the Moon' }, { label: 'Lit', value: lit, unit: '%', sub: phase + ' \u00b7 mag ' + magTxt }];
+    const tiles = [{ label: 'Distance', value: dist < 10 ? dist.toFixed(1) : Math.round(dist), unit: 'AU', sub: lm < 60 ? Math.round(lm) + ' light-min' : (lm / 60).toFixed(1) + ' light-hr' }, { label: 'Size in sky', value: arc >= 10 ? Math.round(arc) : arc.toFixed(1), unit: '\u2033', sub: '1/' + Math.round(1865 / arc) + ' of Moon' }, { label: 'Lit', value: lit, unit: '%', sub: phase }];
     const tilt = Math.abs(B / R);
     const TXT = {
       mer: 'The smallest planet and the hardest to catch. Look low in the twilight sky, within an hour of sunset or sunrise. Through a small telescope it shows phases like the Moon.',
@@ -577,8 +588,8 @@ class Component extends DCLogic {
       const inf = C3.info(name), ly = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : v);
       const nm = (st) => st[5] || 'a fainter star';
       const ci = cinfo || ['', ''];
-      this.setState({ lens: 'con', lensD: { name: name, sub: ci[0] ? ci[0] + ' · its stars in 3D' : 'Its stars in 3D', tiles: [{ label: 'Nearest', value: ly(inf.near[2]), unit: 'ly', sub: nm(inf.near) }, { label: 'Farthest', value: ly(inf.far[2]), unit: 'ly', sub: nm(inf.far) }, { label: 'Stars', value: inf.stars, unit: '', sub: 'in the pattern' }],
-        text: 'From Earth these stars look like one shape, but they are not close together: the farthest is ' + Math.max(2, Math.round(inf.far[2] / Math.max(1, inf.near[2]))) + ' times as far away as the nearest. Drag to fly around them and watch the shape fall apart. Double tap to come back to the view from Earth.',
+      this.setState({ lens: 'con', lensD: { name: name, sub: ci[0] ? ci[0] + ' · its stars in 3D' : 'Its stars in 3D', tiles: [{ label: 'Nearest star', value: ly(inf.near[2]), unit: '', sub: 'light-years' }, { label: 'Farthest star', value: ly(inf.far[2]), unit: '', sub: 'light-years' }, { label: 'Stars', value: inf.stars, unit: '', sub: 'in the pattern' }],
+        text: 'From Earth these stars look like one shape, but they are not close together: the farthest' + (inf.far[5] ? ', ' + inf.far[5] + ',' : '') + ' is ' + Math.max(2, Math.round(inf.far[2] / Math.max(1, inf.near[2]))) + ' times as far away as the nearest' + (inf.near[5] ? ', ' + inf.near[5] : '') + '. Drag to fly around them and watch the shape fall apart. Double tap to come back to the view from Earth.',
         chipA: 'ly = light-years', chipB: 'Distances: HYG catalogue', moons: [], jup: false } });
       clearTimeout(this.lensT);
       this.lensT = setTimeout(() => { const cv = document.getElementById('lens_cv'); if (!cv) return; if (this.lp) { this.lp.dispose(); this.lp = null; } this.lp = C3.create({ canvas: cv, name: name }); if (this.lp) setTimeout(() => cv.classList.add('on'), 80); }, 90);
@@ -626,7 +637,7 @@ class Component extends DCLogic {
       toMoon: () => { try { localStorage.setItem('wf_moon_go', JSON.stringify({ off: 0, t: Date.now() })); } catch (er) {} try { const V = this.sky && this.sky.V; if (V && window.WFUI) window.WFUI.keep('sky_view', { az: V.az, alt: V.alt, fov: V.fov, sel: this.state.sel, selCon: this.state.selCon, prev: this.prevFov || 0 }); } catch (er) {} if (window.WFUI) window.WFUI.mark('fwd', 'sky', 'Sky.dc.html'); },
       closeLens: () => this.closeLens(),
       lensO: s.lens ? 1 : 0, lensEv: s.lens ? 'auto' : 'none', lensY: s.lens ? 0 : 24,
-      lensName: ld.name, lensSub: ld.sub, lensText: ld.text, lensChipA: ld.chipA, lensChipB: ld.chipB, lensTiles: ld.tiles, moons: ld.moons, lensJup: !!ld.jup,
+      lensName: ld.name, lensSub: ld.sub, lensText: ld.text, lensChipA: ld.chipA, lensChipB: ld.chipB, lensTiles: this.fitTiles(ld.tiles), moons: ld.moons, lensJup: !!ld.jup,
       tilesTop: ld.jup ? 482 : 440, lensCardTop: ld.jup ? 600 : 558, lensSunO: s.lens === 'sun' ? 1 : 0, lensSunSrc: s.lens === 'sun' ? (this._sunImg || '') : (this._sunImg || 'data:,'),
       results: res.map((o) => ({ name: o.name, type: o.pl >= 0 ? (o.id === 'moon' ? 'Moon' : 'Planet') : (o.id === 'gc' ? 'Milky Way' : o.id === 'sun' ? 'Our star' : o.type), color: o.color, sub: o.alt > 0 ? Math.round(o.alt) + '° high · ' + abbr(o.az) : 'Below the horizon now', pick: () => this.pick(o) })).concat(cres), noResults: res.length === 0 && cres.length === 0,
       clock: window.WF ? window.WF.fmtTime(new Date()) : '',
