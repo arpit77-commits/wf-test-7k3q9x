@@ -337,7 +337,7 @@
       out.push({
         id: 'fm-' + f.date.getTime(), cat: 'moon', type: 'Full moon', name: title, nick: sup ? 'Supermoon' : '', kicker: 'Full Moon', icon: { k: 'full' }, date: nightOf(f.date), exact: f.date, days: dayDiff(nightOf(f.date), now), whenTxt: whenTxt(nightOf(f.date), now), dateTxt: dateTxt(nightOf(f.date)), verdict: 'Info',
         chip: sup ? 'Supermoon' : blue ? 'Rare' : micro ? 'Small' : 'Bright', tags: tags, fname: f.name, dist: f.dist,
-        detail: (sup ? 'Closest and biggest this year' : blue ? 'The second full Moon of the month' : micro ? 'Farthest from Earth, a little smaller' : 'Bright all night, faint stars fade') + (mr ? ' · rises ' + t12(mr.date) : ''),
+        detail: (sup ? 'Biggest of the year' : blue ? 'Second full Moon this month' : micro ? 'A little smaller than usual' : 'Bright all night') + (mr ? ' · rises ' + t12(mr.date) : ''),
         blurb: (blue ? 'A Blue Moon is the second full Moon in one calendar month. It is not blue in colour. ' : '') + (FBLURB[f.name] || '') + (sup ? ' It is also a Supermoon: the Moon is near its closest point to Earth, so it looks a bit bigger and brighter than usual.' : '') + (micro ? ' It is also near its farthest point from Earth, so it looks a little smaller than usual.' : ''),
         rise: mr ? mr.date : null
       });

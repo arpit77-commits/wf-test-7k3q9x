@@ -29,16 +29,16 @@ function create(o) {
   var fitD = Math.min(R0 * 3, Math.max(R0 * 0.6, rS / Math.sin(fov * D / 2)));
   // stars
   var pos = new Float32Array(P.length * 3), col = new Float32Array(P.length * 3), siz = new Float32Array(P.length);
-  P.forEach(function (p, i) { pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; var c = bvColor(d.s[i][4]); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; siz[i] = Math.max(5, Math.min(22, 17 - d.s[i][3] * 2.6)) * DPR; });
+  P.forEach(function (p, i) { pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; var c = bvColor(d.s[i][4]); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; siz[i] = Math.max(7, Math.min(26, 20 - d.s[i][3] * 3)) * DPR; });
   var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('size', new THREE.BufferAttribute(siz, 1));
   var sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float size;attribute vec3 color;varying vec3 vC;void main(){vC=color;gl_PointSize=size;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float core=smoothstep(.34,.0,r);float glow=pow(max(0.,1.-r),2.2)*.55;float a=core+glow;if(a<.01)discard;gl_FragColor=vec4(mix(vC,vec3(1.),core*.55)*a,a);}' });
+    fragmentShader: 'varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float core=smoothstep(.34,.0,r);float glow=pow(max(0.,1.-r),2.2)*.55;float ray=(exp(-abs(q.x)*60.)*smoothstep(.5,.05,abs(q.y))+exp(-abs(q.y)*60.)*smoothstep(.5,.05,abs(q.x)))*.5;float a=min(1.,core+glow+ray);if(a<.01)discard;gl_FragColor=vec4(mix(vC,vec3(1.),core*.55)*a,a);}' });
   scene.add(new THREE.Points(g, sm));
   // lines
   var lp = []; d.p.forEach(function (path) { for (var k = 1; k < path.length; k++) { var a = P[path[k - 1]], b = P[path[k]]; lp.push(a.x, a.y, a.z, b.x, b.y, b.z); } });
   var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
-  scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9fb4ff, transparent: true, opacity: 0.55 })));
+  scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xb4c6ff, transparent: true, opacity: 0.75 })));
   // Earth marker (seen once you fly away from home)
   var eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3)); eg.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0.45, 0.75, 1]), 3)); eg.setAttribute('size', new THREE.BufferAttribute(new Float32Array([9 * DPR]), 1));
   var earth = new THREE.Points(eg, sm); scene.add(earth);
