@@ -18,6 +18,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # keep Gradle's downloads between builds (free), so a Gradle server outage does not stop the build
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Put the design pages inside the app
         run: |
           mkdir -p app/www
