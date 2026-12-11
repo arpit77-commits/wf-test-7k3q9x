@@ -33,10 +33,12 @@ jobs:
         run: |
           # build; if a download hiccups, wait and try once more; show the real error if it still fails
           ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/g1.log || true
-          if ! ls app/build/outputs/apk/release/*.apk >/dev/null 2>&1; then
-            sleep 30
+          # Gradle's plugin server sometimes fails for a while: try twice more, waiting longer each time
+          for w in 45 120; do
+            if ls app/build/outputs/apk/release/*.apk >/dev/null 2>&1; then break; fi
+            sleep $w
             ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/g2.log || true
-          fi
+          done
           if ! ls app/build/outputs/apk/release/*.apk >/dev/null 2>&1; then
             grep -E "What went wrong|Caused by|error:|Execution failed|Could not|> " -A4 /tmp/g2.log | grep -v "^--$" | head -40 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
             exit 1
