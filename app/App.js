@@ -46,6 +46,11 @@ function Step({ n, title, text, label, onPress, done, strong }) {
   );
 }
 
+// One "session" = one start of the app. A place picked by hand lasts only for the session it was picked in;
+// the next start goes back to the phone's real location and asks for location access again if it is off.
+const SESSION = String(Date.now());
+let setupShownThisSession = false;
+
 function Setup({ onDone }) {
   const insets = useSafeAreaInsets();
   const [notif, setNotif] = useState(false);
@@ -112,6 +117,7 @@ function Shell() {
   const [boot, setBoot] = useState(null);
   const locBusy = useRef(false);
   const locAt = useRef(0);
+  const sessAsked = useRef(false);
   useEffect(() => { AsyncStorage.getItem('wf_last_obs').then((v) => setBoot(v || '')).catch(() => setBoot('')); }, []);
   const [err, setErr] = useState(null);
   // last lines of what happened, for the "Share a report" button
@@ -177,14 +183,14 @@ function Shell() {
   }, [run]);
 
   // Real location comes from Android itself (web pages inside the app cannot use GPS reliably).
-  const pushLoc = useCallback(async (force) => {
+  const pushLoc = useCallback(async (force, ask) => {
     if (locBusy.current) return;
     if (!force && Date.now() - locAt.current < 20 * 60000) return;
     locBusy.current = true;
     let res = null;
     try {
       let perm = await Location.getForegroundPermissionsAsync();
-      if (perm.status !== 'granted' && force) perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted' && (force || (ask && perm.canAskAgain !== false))) perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status === 'granted') {
         let pos = null;
         try { pos = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60000 }); } catch (e) {}
@@ -271,10 +277,10 @@ function Shell() {
             setDisplayZoomControls={false}
             setSupportMultipleWindows={false}
             allowsInlineMediaPlayback
-            injectedJavaScriptBeforeContentLoaded={'window.__WF_MEM=' + (Number(Device.totalMemory) || 0) + ';' + (boot ? 'try{var _o=JSON.parse(localStorage.getItem("wf_obs")||"null");if(!_o||!_o.manual)localStorage.setItem("wf_obs",' + JSON.stringify(boot) + ');}catch(e){}' : '') + 'true;'}
+            injectedJavaScriptBeforeContentLoaded={'window.__WF_MEM=' + (Number(Device.totalMemory) || 0) + ';' + 'try{var _o=JSON.parse(localStorage.getItem("wf_obs")||"null");var _n=localStorage.getItem("wf_sess")!=="' + SESSION + '";if(_n)localStorage.setItem("wf_sess","' + SESSION + '");if(!_o||!_o.manual||_n){' + (boot ? 'localStorage.setItem("wf_obs",' + JSON.stringify(boot) + ');' : 'if(_o&&_o.manual)localStorage.removeItem("wf_obs");') + '}}catch(e){}' + 'true;'}
             onMessage={onMessage}
             onLoadStart={(e) => { shellReady.current = false; note('native loadStart ' + e.nativeEvent.url); }}
-            onLoadEnd={(e) => { note('native loadEnd ' + e.nativeEvent.url); loaded.current = true; setTimeout(() => pushLoc(false), 1200); const k0 = wkRef.current; setTimeout(() => { if (!shellReady.current && wkRef.current === k0) { note('shell never started'); setErr('stuck'); } }, 15000); }}
+            onLoadEnd={(e) => { note('native loadEnd ' + e.nativeEvent.url); loaded.current = true; const first = !sessAsked.current; sessAsked.current = true; setTimeout(() => pushLoc(false, first && !setupShownThisSession), 1200); const k0 = wkRef.current; setTimeout(() => { if (!shellReady.current && wkRef.current === k0) { note('shell never started'); setErr('stuck'); } }, 15000); }}
             onError={(e) => { note('native error ' + JSON.stringify(e.nativeEvent)); setErr('load'); }}
             onHttpError={() => setErr('load')}
             onRenderProcessGone={(e) => { crashes.current++; note('renderer gone ' + JSON.stringify((e && e.nativeEvent) || {})); if (crashes.current > 3) { setErr('crash'); return; } loaded.current = false; shellReady.current = false; lastSig.current = ''; setErr(null); setWk((k) => k + 1); }}
@@ -296,7 +302,7 @@ function Shell() {
 export default function App() {
   const [fontsReady] = useFonts({ Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold });
   const [setup, setSetup] = useState(null);
-  useEffect(() => { AsyncStorage.getItem('wf_setup_done').then((v) => setSetup(v !== '1')).catch(() => setSetup(false)); }, []);
+  useEffect(() => { AsyncStorage.getItem('wf_setup_done').then((v) => { if (v !== '1') setupShownThisSession = true; setSetup(v !== '1'); }).catch(() => setSetup(false)); }, []);
   if (setup === null || !fontsReady) return <View style={{ flex: 1, backgroundColor: SPACE }} />;
   return (
     <SafeAreaProvider>
