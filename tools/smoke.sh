@@ -9,7 +9,9 @@ adb emu geo fix 75.7873 26.9124 >/dev/null 2>&1 || true
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 dump0(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null; }
 # a slow emulator sometimes shows "<system app> isn't responding": press Wait and carry on (not an app problem)
-dump(){ local D; D=$(dump0); if echo "$D" | grep -q "isn't responding"; then echo "::notice::SMOKE: emulator ANR dialog dismissed: $(echo "$D" | grep -o 'text="[^"]*responding"' | head -1)" >&2; tap_text "$D" "Wait"; sleep 3; D=$(dump0); fi; echo "$D"; }
+dump(){ local D; D=$(dump0); if echo "$D" | grep -q "isn't responding"; then echo "::notice::SMOKE: emulator ANR dialog dismissed: $(echo "$D" | grep -o 'text="[^"]*responding"' | head -1)" >&2; tap_text "$D" "Wait"; sleep 3; D=$(dump0); fi
+  # Google's own "turn on device location" popup (normal Android behaviour when the phone's location setting is off): answer No thanks like a user could
+  if echo "$D" | grep -q "turn on device location"; then echo "::notice::SMOKE: Google location-settings popup answered No thanks" >&2; tap_text "$D" "NO THANKS" || tap_text "$D" "No thanks"; sleep 3; D=$(dump0); fi; echo "$D"; }
 texts(){ echo "$1" | grep -o 'text="[^"]\+"' | sed 's/text="//;s/"$//' | tr '\n' '|' | cut -c1-600; }
 tap_text(){ local X="$1" T="$2"; local b; b=$(echo "$X" | tr '>' '\n' | grep "text=\"$T\"" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]\+' | tr '\n' ' '); [ -z "$b" ] && return 1; set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); return 0; }
 sleep 15
