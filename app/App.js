@@ -210,7 +210,9 @@ function Shell() {
       if (allowed) {
         let pos = null;
         try { pos = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60000 }); } catch (e) {}
-        if (!pos || force) { try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise((r) => setTimeout(() => r(null), 12000))]) || pos; } catch (e) {} }
+        // Google's "turn on device location" popup may show only at the start of a session or when the person taps
+        // "Use my phone's location"; the quiet refresh when coming back to the app never shows it (else it would keep coming back)
+        if (!pos || force) { try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: !!(force || start) }), new Promise((r) => setTimeout(() => r(null), 12000))]) || pos; } catch (e) {} }
         if (pos) {
           let name = 'Your location';
           try {
