@@ -5,6 +5,7 @@ PKG=${PKG:-app.wishfall.test}
 fail(){ echo "::error::SMOKE: $1"; exit 1; }
 note(){ echo "::notice::SMOKE: $1"; }
 adb install -r -g "$APK" || fail "install failed"
+adb emu geo fix 75.7873 26.9124 >/dev/null 2>&1 || true
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 dump0(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null; }
 # a slow emulator sometimes shows "<system app> isn't responding": press Wait and carry on (not an app problem)
@@ -58,4 +59,12 @@ timeout 40 python3 tools/cdp.py buttons || true
 adb shell input keyevent 4; sleep 4; X=$(dump)
 if ! echo "$X" | grep -q 'Upcoming events'; then timeout 40 python3 tools/cdp.py buttons || true; note "first back stayed on Sky; pressing back again"; adb shell input keyevent 4; sleep 4; X=$(dump); fi
 echo "$X" | grep -q 'Upcoming events' || fail "Back from Sky did not return to Tonight: $(texts "$X")"
+# location: the app must ask only for approximate location, and that must be enough to work
+PD=$(adb shell dumpsys package $PKG)
+echo "$PD" | grep -q "android.permission.ACCESS_FINE_LOCATION" && fail "precise location is still in the app (should be approximate only)"
+echo "$PD" | grep -q "android.permission.ACCESS_COARSE_LOCATION: granted=true" || fail "approximate location permission missing or not granted"
+LL=$( (cat /tmp/lc.txt; adb logcat -d) | grep -o "WFLOG location: [a-z ]*" | sort -u | tr '\n' '|')
+note "location log: $LL"
+echo "$LL" | grep -q "location: allowed" || fail "the app did not see the approximate location permission: $LL"
+echo "$LL" | grep -q "got a position" || echo "::warning::SMOKE: emulator gave no position yet (not an app problem): $LL"
 note "ALL SMOKE CHECKS PASSED"

@@ -88,6 +88,9 @@ class Component extends DCLogic {
     this.state = { nav: W ? W.nav() : 'cold', tabAt: W ? W.tabFrom('you') : 3, obs: { lat: 26.9124, lon: 75.7873, name: 'Jaipur' }, locating: false, open: false, q: '', res: [], busy: false, prefs: W ? W.prefs() : {} };
   }
   componentDidMount() {
+    // the app found location turned off at start: open the place search right away
+    this.onPick = (e) => { const d = e.data; if (!d || !d.wf || d.cmd !== 'pickPlace') return; this.setState({ open: true, q: '', res: [], err: 'Location is off. Search for your town to see your sky.' }); const el = document.getElementById('you_q'); if (el) el.value = ''; };
+    window.addEventListener('message', this.onPick);
     const bgStart = () => {
       const cv = document.getElementById('spacecv_you');
       if (!window.THREE || !window.WishfallSky || !cv) { this.bgT = setTimeout(bgStart, 300); return; }
@@ -100,7 +103,7 @@ class Component extends DCLogic {
     this.tabT = setTimeout(() => this.setState({ tabAt: 3 }), 90);
     const boot = () => { if (!window.WF) { this.retry = setTimeout(boot, 250); return; } window.WF.getObserver((o) => this.setState({ obs: o })); }; boot();
   }
-  componentWillUnmount() { clearTimeout(this.bgT); if (this.space) this.space.dispose(); clearTimeout(this.qT); clearTimeout(this.retry); clearTimeout(this.tabT); }
+  componentWillUnmount() { window.removeEventListener('message', this.onPick); clearTimeout(this.bgT); if (this.space) this.space.dispose(); clearTimeout(this.qT); clearTimeout(this.retry); clearTimeout(this.tabT); }
   search(v) {
     const q = (v || '').trim(); clearTimeout(this.qT); this.setState({ q: q, err: '' });
     if (q.length < 2) { this.setState({ res: [], busy: false }); return; }

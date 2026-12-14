@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Platform, BackHandler, Linking, AppState, Share } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform, BackHandler, Linking, AppState, Share, PermissionsAndroid } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -25,6 +25,20 @@ const SPACE = '#04060f';
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
+
+// Location: the app asks only for APPROXIMATE (town-level) location. That is all the sky needs,
+// and it is what Google Play asks apps to use when precise location is not needed.
+const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+const locAllowed = async () => { try { return await PermissionsAndroid.check(COARSE); } catch (e) { return false; } };
+const askLocPerm = async () => {
+  try {
+    const r = await PermissionsAndroid.request(COARSE);
+    // after two "Don't allow" taps Android stops showing the popup; remember it so the app does not keep trying
+    if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) AsyncStorage.setItem('wf_loc_never', '1').catch(() => {});
+    else if (r === PermissionsAndroid.RESULTS.GRANTED) AsyncStorage.removeItem('wf_loc_never').catch(() => {});
+    return r === PermissionsAndroid.RESULTS.GRANTED;
+  } catch (e) { return false; }
+};
 
 const F = { l: 'Outfit_300Light', r: 'Outfit_400Regular', m: 'Outfit_500Medium', s: 'Outfit_600SemiBold' };
 
@@ -61,7 +75,7 @@ function Setup({ onDone }) {
   const api = Device.platformApiLevel || 0;
   const refresh = useCallback(async () => {
     try { setNotif((await Notifications.getPermissionsAsync()).status === 'granted'); } catch (e) {}
-    try { setLoc((await Location.getForegroundPermissionsAsync()).status === 'granted'); } catch (e) {}
+    setLoc(await locAllowed());
   }, []);
   useEffect(() => {
     refresh();
@@ -73,7 +87,7 @@ function Setup({ onDone }) {
     const r = await Notifications.requestPermissionsAsync(); setNotif(r.status === 'granted');
     if (r.status !== 'granted') Linking.openSettings();
   };
-  const askLoc = async () => { const r = await Location.requestForegroundPermissionsAsync(); setLoc(r.status === 'granted'); };
+  const askLoc = async () => { setLoc(await askLocPerm()); };
   const open = async (action, data) => { try { await IntentLauncher.startActivityAsync(action, data ? { data } : {}); } catch (e) { Linking.openSettings(); } };
   const exact = async () => { setExactSeen(true); if (api < 31) return; await open('android.settings.REQUEST_SCHEDULE_EXACT_ALARM', PKG); };
   const battery = async () => { setBatSeen(true); await open('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS'); };
@@ -183,15 +197,17 @@ function Shell() {
   }, [run]);
 
   // Real location comes from Android itself (web pages inside the app cannot use GPS reliably).
-  const pushLoc = useCallback(async (force, ask) => {
+  const pushLoc = useCallback(async (force, start) => {
     if (locBusy.current) return;
     if (!force && Date.now() - locAt.current < 20 * 60000) return;
     locBusy.current = true;
-    let res = null;
+    let res = null, allowed = false;
     try {
-      let perm = await Location.getForegroundPermissionsAsync();
-      if (perm.status !== 'granted' && (force || (ask && perm.canAskAgain !== false))) perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status === 'granted') {
+      allowed = await locAllowed();
+      // ask at the start of every session (not right after the first-run setup, which has just asked)
+      if (!allowed && (force || (start && !setupShownThisSession && (await AsyncStorage.getItem('wf_loc_never')) !== '1'))) allowed = await askLocPerm();
+      note('location: ' + (allowed ? 'allowed' : 'not allowed'));
+      if (allowed) {
         let pos = null;
         try { pos = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60000 }); } catch (e) {}
         if (!pos || force) { try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise((r) => setTimeout(() => r(null), 12000))]) || pos; } catch (e) {} }
@@ -206,11 +222,14 @@ function Shell() {
           setCompassPlace(res.lat, res.lon);
           AsyncStorage.setItem('wf_last_obs', JSON.stringify(res)).catch(() => {});
         }
+        note('location: ' + (res ? 'got a position' : 'no position yet'));
       }
     } catch (e) {}
     locBusy.current = false;
     run('(function(){try{var n=' + JSON.stringify(res) + ',f=' + (force ? 'true' : 'false') + ';if(n){var o=null;try{o=JSON.parse(localStorage.getItem("wf_obs")||"null");}catch(e){}if(f||!o||!o.manual){var same=o&&!o.manual&&Math.abs(o.lat-n.lat)<0.02&&Math.abs(o.lon-n.lon)<0.02&&o.name===n.name;if(f||!same){localStorage.setItem("wf_obs",JSON.stringify(n));if(f&&window.__wfObsChanged)window.__wfObsChanged();else window.dispatchEvent(new Event("wf-obs"));}}}if(window.__wfGpsCb){var c=window.__wfGpsCb;window.__wfGpsCb=null;c(n);}}catch(e){}})();true;');
-  }, [run]);
+    // location is off at the start of a session: open the place search so the person can pick their town
+    if (start && !allowed) run('window.__wfAskPlace&&window.__wfAskPlace();true;');
+  }, [run, note]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && loaded.current) pushLoc(false); });
@@ -280,7 +299,7 @@ function Shell() {
             injectedJavaScriptBeforeContentLoaded={'window.__WF_MEM=' + (Number(Device.totalMemory) || 0) + ';' + 'try{var _o=JSON.parse(localStorage.getItem("wf_obs")||"null");var _n=localStorage.getItem("wf_sess")!=="' + SESSION + '";if(_n)localStorage.setItem("wf_sess","' + SESSION + '");if(!_o||!_o.manual||_n){' + (boot ? 'localStorage.setItem("wf_obs",' + JSON.stringify(boot) + ');' : 'if(_o&&_o.manual)localStorage.removeItem("wf_obs");') + '}}catch(e){}' + 'true;'}
             onMessage={onMessage}
             onLoadStart={(e) => { shellReady.current = false; note('native loadStart ' + e.nativeEvent.url); }}
-            onLoadEnd={(e) => { note('native loadEnd ' + e.nativeEvent.url); loaded.current = true; const first = !sessAsked.current; sessAsked.current = true; setTimeout(() => pushLoc(false, first && !setupShownThisSession), 1200); const k0 = wkRef.current; setTimeout(() => { if (!shellReady.current && wkRef.current === k0) { note('shell never started'); setErr('stuck'); } }, 15000); }}
+            onLoadEnd={(e) => { note('native loadEnd ' + e.nativeEvent.url); loaded.current = true; const first = !sessAsked.current; sessAsked.current = true; setTimeout(() => pushLoc(false, first), 1200); const k0 = wkRef.current; setTimeout(() => { if (!shellReady.current && wkRef.current === k0) { note('shell never started'); setErr('stuck'); } }, 15000); }}
             onError={(e) => { note('native error ' + JSON.stringify(e.nativeEvent)); setErr('load'); }}
             onHttpError={() => setErr('load')}
             onRenderProcessGone={(e) => { crashes.current++; note('renderer gone ' + JSON.stringify((e && e.nativeEvent) || {})); if (crashes.current > 3) { setErr('crash'); return; } loaded.current = false; shellReady.current = false; lastSig.current = ''; setErr(null); setWk((k) => k + 1); }}

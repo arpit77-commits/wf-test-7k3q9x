@@ -36,9 +36,18 @@ function create(o) {
     fragmentShader: 'varying vec3 vC;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float core=smoothstep(.34,.0,r);float glow=pow(max(0.,1.-r),2.2)*.55;float ray=(exp(-abs(q.x)*60.)*smoothstep(.5,.05,abs(q.y))+exp(-abs(q.y)*60.)*smoothstep(.5,.05,abs(q.x)))*.5;float a=min(1.,core+glow+ray);if(a<.01)discard;gl_FragColor=vec4(mix(vC,vec3(1.),core*.55)*a,a);}' });
   scene.add(new THREE.Points(g, sm));
   // lines
-  var lp = []; d.p.forEach(function (path) { for (var k = 1; k < path.length; k++) { var a = P[path[k - 1]], b = P[path[k]]; lp.push(a.x, a.y, a.z, b.x, b.y, b.z); } });
-  var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
-  scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xb4c6ff, transparent: true, opacity: 0.75 })));
+  var lp = []; // thin, smooth lines drawn as flat strips on screen (same look as the live sky), stopping just short of each star
+  var lo = [], lsd = [], le = [], lg0 = [], lg1 = [], li = [], nv = 0;
+  function gapOf(i) { return siz[i] * 0.2 + 2.5 * DPR; }
+  d.p.forEach(function (path) { for (var k = 1; k < path.length; k++) { var ia = path[k - 1], ib = path[k], a = P[ia], b = P[ib];
+    [[a, b, -1, 0, ia, ib], [a, b, 1, 0, ia, ib], [b, a, -1, 1, ib, ia], [b, a, 1, 1, ib, ia]].forEach(function (c) { lp.push(c[0].x, c[0].y, c[0].z); lo.push(c[1].x, c[1].y, c[1].z); lsd.push(c[2]); le.push(c[3]); lg0.push(gapOf(c[3] ? c[5] : c[4])); lg1.push(gapOf(c[3] ? c[4] : c[5])); });
+    li.push(nv, nv + 1, nv + 2, nv + 1, nv + 3, nv + 2); nv += 4; } });
+  var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3)); lg.setAttribute('aOther', new THREE.BufferAttribute(new Float32Array(lo), 3)); lg.setAttribute('aSide', new THREE.BufferAttribute(new Float32Array(lsd), 1)); lg.setAttribute('aEnd', new THREE.BufferAttribute(new Float32Array(le), 1)); lg.setAttribute('aG0', new THREE.BufferAttribute(new Float32Array(lg0), 1)); lg.setAttribute('aG1', new THREE.BufferAttribute(new Float32Array(lg1), 1)); lg.setIndex(li);
+  var lm = new THREE.Mesh(lg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+    uniforms: { uRes: { value: new THREE.Vector2(W * DPR, H * DPR) }, uW: { value: 2.4 * DPR }, uPx: { value: DPR } },
+    vertexShader: 'attribute vec3 aOther;attribute float aSide,aEnd,aG0,aG1;uniform vec2 uRes;uniform float uW;varying float vS,vU,vL,vG0,vG1;void main(){mat4 M=projectionMatrix*modelViewMatrix;vec4 p0=M*vec4(position,1.);vec4 p1=M*vec4(aOther,1.);if(p0.w<0.05||p1.w<0.05){gl_Position=vec4(3.,3.,3.,1.);return;}vec2 s0=p0.xy/p0.w*uRes*0.5;vec2 s1=p1.xy/p1.w*uRes*0.5;vec2 dir=s1-s0;float L=length(dir);vL=L;vU=aEnd*L;vS=aSide;vG0=aG0;vG1=aG1;dir=L>0.0001?dir/L:vec2(1.,0.);vec2 n=vec2(-dir.y,dir.x);vec2 off=n*aSide*uW*(aEnd>0.5?-1.:1.);gl_Position=vec4(p0.xy/p0.w+off/(uRes*0.5),clamp(p0.z/p0.w,-1.,1.),1.);}',
+    fragmentShader: 'uniform float uW,uPx;varying float vS,vU,vL,vG0,vG1;void main(){float dpx=abs(vS)*uW;float core=1.-smoothstep(0.55*uPx-0.8,0.55*uPx+0.8,dpx);float halo=exp(-dpx*dpx/(2.*uPx*uPx))*0.16;float gm=smoothstep(vG0,vG0+1.5*uPx,vU)*smoothstep(vG1,vG1+1.5*uPx,vL-vU);float a=(0.62*core+halo)*gm;if(a<0.004)discard;gl_FragColor=vec4(0.86,0.91,1.0,a);}' }));
+  lm.frustumCulled = false; scene.add(lm);
   // Earth marker (seen once you fly away from home)
   var eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3)); eg.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0.45, 0.75, 1]), 3)); eg.setAttribute('size', new THREE.BufferAttribute(new Float32Array([9 * DPR]), 1));
   var earth = new THREE.Points(eg, sm); scene.add(earth);
@@ -82,7 +91,7 @@ function create(o) {
     v.set(0, 0, 0).project(cam); var away = cam.position.length() > R0 * 0.08, ev = away && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.opacity = ev ? '1' : '0'; if (ev) el.style.transform = 'translate3d(' + ((v.x * 0.5 + 0.5) * W + 8).toFixed(1) + 'px,' + ((-v.y * 0.5 + 0.5) * H - 6).toFixed(1) + 'px,0)';
   }
   requestAnimationFrame(frame);
-  function dispose() { if (!running) return; running = false; LS.forEach(function (l) { canvas.removeEventListener(l[0], l[1], l[2]); }); LS.length = 0; try { if (box.parentNode) box.parentNode.removeChild(box); } catch (e) {} try { g.dispose(); lg.dispose(); eg.dispose(); sm.dispose(); renderer.dispose(); } catch (e) {} }
+  function dispose() { if (!running) return; running = false; LS.forEach(function (l) { canvas.removeEventListener(l[0], l[1], l[2]); }); LS.length = 0; try { if (box.parentNode) box.parentNode.removeChild(box); } catch (e) {} try { g.dispose(); lg.dispose(); lm.material.dispose(); eg.dispose(); sm.dispose(); renderer.dispose(); } catch (e) {} }
   var near = null, far = null; d.s.forEach(function (s) { if (!near || s[2] < near[2]) near = s; if (!far || s[2] > far[2]) far = s; });
   return { dispose: dispose, info: { stars: d.s.length, near: near, far: far } };
 }
