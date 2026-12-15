@@ -36,7 +36,7 @@
   /* Tappable vs not tappable (accessibility: shape + contrast, never colour alone)
      - anything you can tap keeps the glass card with a bright edge (3:1 contrast, WCAG 1.4.11) and a soft lift
      - information you cannot tap sits flat: same dark fill and blur for readability, no edge, no sheen, no lift */
-  '.fg:not(.press):not(a):not(button):not(.fgtap){border-color:transparent;background-image:none;box-shadow:none}',
+  '.fg:not(.press):not(a):not(button):not(.fgtap){border-color:transparent;background-image:linear-gradient(rgba(255,255,255,.075),rgba(255,255,255,.075));box-shadow:none}',
   '.fg.press,a.fg,button.fg,.fgtap,a.press .fg.fg.fg.fg,button.press .fg.fg.fg.fg{border-color:var(--wf-edge-tap);background-color:rgba(26,31,50,.62);box-shadow:0 10px 26px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.05)}',
   '.chev{flex:none;width:20px;height:20px;opacity:.78}',
   /* small controls keep their look but get a 48px touch area (Android guideline, WCAG 2.5.5) */
