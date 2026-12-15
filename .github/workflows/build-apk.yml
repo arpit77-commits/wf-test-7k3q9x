@@ -80,8 +80,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          # 28 stays a low-memory phone on purpose; Android 14 gets 4 GB like real Android 14 phones (2 GB made its home screen freeze)
-          ram-size: ${{ matrix.api == 28 && '1536M' || matrix.api == 34 && '4096M' || '2048M' }}
+          ram-size: ${{ matrix.api == 28 && '1536M' || '2048M' }}
           arch: x86_64
           target: google_apis
           profile: pixel_4
