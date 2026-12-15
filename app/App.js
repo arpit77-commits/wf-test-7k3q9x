@@ -234,9 +234,13 @@ function Shell() {
   }, [run, note]);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && loaded.current) pushLoc(false); });
+    const sub = AppState.addEventListener('change', (st) => {
+      // tell the pages the app went to the background / came back (the Sky page stops or resumes its sound)
+      if (loaded.current) run('window.__wfAppState&&window.__wfAppState(' + JSON.stringify(st) + ');true;');
+      if (st === 'active' && loaded.current) pushLoc(false);
+    });
     return () => sub.remove();
-  }, [pushLoc]);
+  }, [pushLoc, run]);
 
   // An alert was tapped: open what it points to, once, and only when the app shell is ready.
   const onTap = useCallback(async (resp) => {
@@ -298,6 +302,7 @@ function Shell() {
             setDisplayZoomControls={false}
             setSupportMultipleWindows={false}
             allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
             injectedJavaScriptBeforeContentLoaded={'window.__WF_MEM=' + (Number(Device.totalMemory) || 0) + ';' + 'try{var _o=JSON.parse(localStorage.getItem("wf_obs")||"null");var _n=localStorage.getItem("wf_sess")!=="' + SESSION + '";if(_n)localStorage.setItem("wf_sess","' + SESSION + '");if(!_o||!_o.manual||_n){' + (boot ? 'localStorage.setItem("wf_obs",' + JSON.stringify(boot) + ');' : 'if(_o&&_o.manual)localStorage.removeItem("wf_obs");') + '}}catch(e){}' + 'true;'}
             onMessage={onMessage}
             onLoadStart={(e) => { shellReady.current = false; note('native loadStart ' + e.nativeEvent.url); }}

@@ -11,6 +11,7 @@
 <script src="./a/astronomy.browser.min.js?v=1793693582"></script>
 <script src="./a/wishfall-astro3.js?v=1793693582"></script>
 <script src="./a/wishfall-deep3.js?v=1793693582"></script><script src="./a/wishfall-sky19.js?v=1793693582"></script>
+<script src="./a/wishfall-ambience.js?v=1793693582"></script>
 <script src="./a/wishfall-planet.js?v=1793693582"></script>
 </head>
 <body>
@@ -46,6 +47,9 @@
 <div class="fade rise" style="--i:1;position:absolute;left:0;right:0;top:84px;display:flex;justify-content:center;opacity:{{exploreOn}};pointer-events:none">
 <div class="fg chip t-small"><span class="dot" style="color:var(--wf-go);width:6px;height:6px"></span><span>Live · {{clock}} · {{place}}</span></div>
 </div>
+
+<!-- explore: sound on/off -->
+<button class="fg press fade rise" onClick="{{toggleSound}}" aria-label="{{soundLabel}}" style="--i:1;position:absolute;right:24px;top:84px;width:48px;height:48px;border-radius:24px;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;opacity:{{exploreOn}};pointer-events:{{exploreEvents}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6" style="display:{{soundWaves}}"/><path d="M18 6.5a8 8 0 0 1 0 11" style="display:{{soundWaves}}"/><path d="M16 9.5l5 5M21 9.5l-5 5" style="display:{{soundMuted}}"/></svg></button>
 
 <!-- explore: object card -->
 <div class="fg fade skycard" style="position:absolute;left:24px;right:24px;bottom:100px;height:{{cardH}}px;padding:16px;border-radius:28px;display:flex;flex-direction:column;gap:8px;opacity:{{cardOpacity}};pointer-events:{{cardEvents}};transition:opacity .5s var(--ease-out),height .5s var(--ease-out)">
@@ -132,8 +136,22 @@ class Component extends DCLogic {
     this.lblO = 0; this.t0 = performance.now();
     this.sky = null;
   }
+  // space sound: plays while the Sky tab is on screen (unless the person turned it off), stops on any other page or when the app is in the background
+  syncSound() {
+    const A = window.WishfallAmbience; if (!A) return;
+    const want = !this._off && !this._hiddenPage && !this._appBg && !document.hidden;
+    if (want) A.start(); else A.stop(true);
+  }
   componentDidMount() {
-    const self = this; window.__wfSky = this; this.onCal = () => this.setState({ cal: window.__wfCal || 'ok' }); window.addEventListener('wf-cal', this.onCal);
+    const self = this; window.__wfSky = this;
+    try { if (localStorage.getItem('wf_sound') === '0') { this._off = true; this.setState({ soundOff: true }); } } catch (e) {}
+    this._hiddenPage = window.parent !== window;   // inside the app the shell says when this page is on screen
+    this.onSndMsg = (e) => { const d = e.data; if (!d || !d.wf) return; if (d.cmd === 'pause') { this._hiddenPage = !!d.on; this.syncSound(); } else if (d.cmd === 'app') { this._appBg = d.state !== 'active'; this.syncSound(); } };
+    window.addEventListener('message', this.onSndMsg);
+    this.onSndVis = () => this.syncSound(); document.addEventListener('visibilitychange', this.onSndVis);
+    // if the phone blocks sound until a touch, start on the first touch
+    this.onSndTouch = () => { if (window.WishfallAmbience && window.WishfallAmbience.isOn()) window.WishfallAmbience.start(true); }; window.addEventListener('pointerdown', this.onSndTouch, true);
+    setTimeout(() => this.syncSound(), 600); this.onCal = () => this.setState({ cal: window.__wfCal || 'ok' }); window.addEventListener('wf-cal', this.onCal);
     const items = [
       ['lb_rigel','eq',78.63,-8.2],['lb_sirius','eq',101.29,-16.72],['lb_aldeb','eq',68.98,16.51],['lb_procyon','eq',114.83,5.22],['lb_capella','eq',79.17,46.0],['lb_orion','eq',83.8,-3.5],['lb_rad','eq',95,16],
       ['cd_N','az',0,6],['cd_NE','az',45,6],['cd_E','az',90,6],['cd_SE','az',135,6],['cd_S','az',180,6],['cd_SW','az',225,6],['cd_W','az',270,6],['cd_NW','az',315,6]
@@ -229,7 +247,7 @@ class Component extends DCLogic {
     this.tabT = setTimeout(() => this.setState({ tabAt: 2 }), 90);
     this.clockTimer = setInterval(() => this.setState({ tick: Date.now() }), 30000);
   }
-  componentWillUnmount() { window.removeEventListener('wf-cal', this.onCal); this.stopCompass(); clearTimeout(this.lensT); if (this.lp) this.lp.dispose(); clearTimeout(this.retry); clearTimeout(this.tabT); clearInterval(this.objT); clearTimeout(this.focT); clearInterval(this.clockTimer); if (this.sky) this.sky.dispose(); }
+  componentWillUnmount() { window.removeEventListener('message', this.onSndMsg); document.removeEventListener('visibilitychange', this.onSndVis); window.removeEventListener('pointerdown', this.onSndTouch, true); try { if (window.WishfallAmbience) window.WishfallAmbience.stop(true); } catch (e) {} window.removeEventListener('wf-cal', this.onCal); this.stopCompass(); clearTimeout(this.lensT); if (this.lp) this.lp.dispose(); clearTimeout(this.retry); clearTimeout(this.tabT); clearInterval(this.objT); clearTimeout(this.focT); clearInterval(this.clockTimer); if (this.sky) this.sky.dispose(); }
   refreshObjs() {
     const A = window.Astronomy, WF = window.WF; if (!A || !WF) return;
     const now = new Date(), o = this.state.obs, ob = new A.Observer(o.lat, o.lon, 0);
@@ -626,6 +644,9 @@ class Component extends DCLogic {
       heading: short[idx] + ' · ' + s.az + '°',
       onTab: () => { if (window.WFUI) window.WFUI.mark('tab', 'sky'); },
       sheetOpen: s.search ? '1' : '0',
+      soundOn: this.state.soundOff ? 'false' : 'true', soundLabel: this.state.soundOff ? 'Turn space sound on' : 'Turn space sound off',
+      soundWaves: this.state.soundOff ? 'none' : 'inline', soundMuted: this.state.soundOff ? 'inline' : 'none',
+      toggleSound: () => { const off = !this._off; this._off = off; this.setState({ soundOff: off }); try { localStorage.setItem('wf_sound', off ? '0' : '1'); } catch (e) {} this.syncSound(); },
       openSearch: () => { this.setState({ search: true, q: '' }); const el = document.getElementById('sky_q'); if (el) el.value = ''; clearTimeout(this.focT); this.focT = setTimeout(() => { const e2 = document.getElementById('sky_q'); if (e2 && e2.focus) e2.focus(); }, 450); },
       closeSearch: () => this.setState({ search: false }),
       onQ: (e) => this.setState({ q: (e && e.target && e.target.value) || '' }),

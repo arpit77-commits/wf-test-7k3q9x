@@ -4,7 +4,7 @@
   var css = [
   ':root{',
   '--wf-space:#04060f;--wf-ink-1:#fff;--wf-ink-2:rgba(255,255,255,.78);--wf-ink-3:rgba(255,255,255,.62);--wf-ink-off:rgba(255,255,255,.38);',
-  '--wf-line:rgba(255,255,255,.14);--wf-edge:rgba(255,255,255,.17);--wf-fill:rgba(255,255,255,.10);--wf-fill-2:rgba(255,255,255,.16);',
+  '--wf-line:rgba(255,255,255,.14);--wf-edge:rgba(255,255,255,.17);--wf-edge-tap:rgba(255,255,255,.42);--wf-fill:rgba(255,255,255,.10);--wf-fill-2:rgba(255,255,255,.16);',
   '--wf-go:#7ee7c7;--wf-maybe:#ffc46b;--wf-skip:#ff8f9c;--wf-select:#fff;--wf-select-ink:#0b0e1d;--wf-moon:#f1eee4;--wf-halo:rgba(175,195,255,.22);',
   '--wf-r-chip:16px;--wf-r-tile:20px;--wf-r-card:24px;--wf-r-hero:28px;--wf-r-bar:32px;',
   '--ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.3,.64,1);--ease-inout:cubic-bezier(.65,0,.35,1);',
@@ -33,6 +33,16 @@
   '.nw{white-space:nowrap}.el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}',
   /* glass */
   '.fg{background-color:rgba(12,15,26,.5);background-image:linear-gradient(155deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 55%,rgba(255,255,255,.07));-webkit-backdrop-filter:blur(32px) saturate(160%);backdrop-filter:blur(32px) saturate(160%);border:1px solid var(--wf-edge);box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(255,255,255,.04);box-sizing:border-box;transition:transform .25s var(--ease-spring),border-color var(--d-base) var(--ease-out),background-color var(--d-base) var(--ease-out),opacity var(--d-base) var(--ease-out)}',
+  /* Tappable vs not tappable (accessibility: shape + contrast, never colour alone)
+     - anything you can tap keeps the glass card with a bright edge (3:1 contrast, WCAG 1.4.11) and a soft lift
+     - information you cannot tap sits flat: same dark fill and blur for readability, no edge, no sheen, no lift */
+  '.fg:not(.press):not(a):not(button):not(.fgtap){border-color:transparent;background-image:none;box-shadow:none}',
+  '.fg.press,a.fg,button.fg,.fgtap,a.press .fg.fg.fg.fg,button.press .fg.fg.fg.fg{border-color:var(--wf-edge-tap);background-color:rgba(26,31,50,.62);box-shadow:0 10px 26px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.05)}',
+  '.chev{flex:none;width:20px;height:20px;opacity:.78}',
+  /* small controls keep their look but get a 48px touch area (Android guideline, WCAG 2.5.5) */
+  '.fchip{position:relative}.fchip::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}',
+  '.switch::before{content:"";position:absolute;left:-4px;right:-4px;top:-8px;bottom:-8px}',
+  'button.press[aria-label="Close"]{position:relative}button.press[aria-label="Close"]::before{content:"";position:absolute;left:-8px;right:-8px;top:-8px;bottom:-8px}',
   '.fgn{background-color:rgba(10,13,24,.72);background-image:linear-gradient(155deg,rgba(255,255,255,.15),rgba(255,255,255,.03) 55%,rgba(255,255,255,.07));-webkit-backdrop-filter:blur(40px) saturate(160%);backdrop-filter:blur(40px) saturate(160%);border:1px solid var(--wf-edge);box-shadow:0 14px 34px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(255,255,255,.04);box-sizing:border-box}',
   '.card{border-radius:var(--wf-r-card);padding:16px}',
   '.tile{height:88px;border-radius:var(--wf-r-tile);padding:10px 12px;min-width:0;overflow:hidden}',
