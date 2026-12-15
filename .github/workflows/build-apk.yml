@@ -82,7 +82,8 @@ jobs:
           api-level: ${{ matrix.api }}
           ram-size: ${{ matrix.api == 28 && '1536M' || '2048M' }}
           arch: x86_64
-          target: google_apis
+          # Android 14 runs on Google's ATD image, made for automated tests (no heavy home screen that kept freezing)
+          target: ${{ matrix.api == 34 && 'google_atd' || 'google_apis' }}
           profile: pixel_4
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true

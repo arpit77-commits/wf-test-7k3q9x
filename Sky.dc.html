@@ -151,7 +151,7 @@ class Component extends DCLogic {
       const els = items.map((it) => document.getElementById(it[0]));
       let lastAz = -1;
       this.sky = window.WishfallSky.create({
-        canvas: cv, texUrl: './a/mw_eq_clean4.jpg', mode: 'sky', interactive: true, az: (self.kv ? self.kv.az : 110), alt: (self.kv ? self.kv.alt : 12), fov: (self.kv ? self.kv.fov : 74), earthDay: './a/c_earth_day.jpg', earthSpec: './a/c_earth_spec.jpg', earthLights: './a/c_earth_lights.jpg', earthClouds: './a/c_earth_clouds.jpg', earthH: 140, lat: this.state.obs.lat, lon: this.state.obs.lon,
+        canvas: cv, texUrl: './a/mw_eso.jpg', mode: 'sky', interactive: true, az: (self.kv ? self.kv.az : 110), alt: (self.kv ? self.kv.alt : 12), fov: (self.kv ? self.kv.fov : 74), earthDay: './a/c_earth_day.jpg', earthSpec: './a/c_earth_spec.jpg', earthLights: './a/c_earth_lights.jpg', earthClouds: './a/c_earth_clouds.jpg', earthH: 140, lat: this.state.obs.lat, lon: this.state.obs.lon,
         onFrame: (V, api) => {
           const age = (performance.now() - self.t0) / 1000; const tgt = 1; self.lblO += (tgt - self.lblO) * 0.1;
           const lo = (self.lblO * Math.max(0, Math.min(1, (age - 1.3) / 1.0))).toFixed(3);

@@ -114,7 +114,7 @@ class Component extends DCLogic {
       const cv = document.getElementById('spacecv_moon'); const mc = document.getElementById('mooncv_moon');
       if (!cv || !mc) return false;
       const o = this.state.obs;
-      this.space = window.WishfallSky.create({ canvas: cv, texUrl: './a/mw_eq_clean4.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon });
+      this.space = window.WishfallSky.create({ canvas: cv, texUrl: './a/mw_eso.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon });
       this.moonR = window.WishfallMoon.create({ canvas: mc, texUrl: './a/c_moon_disc_m.jpg', texW: 1024 });
       if (!this.thumb) { this.thumb = window.WishfallMoon.thumb({ texUrl: './a/c_moon_disc_s.jpg', texW: 768, size: 96 }); if (this.thumb) this.thumb.onReady(() => this.setState({ th: Date.now() })); }
       this.pushMoon(true);

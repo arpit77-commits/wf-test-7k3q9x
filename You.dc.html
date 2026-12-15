@@ -45,7 +45,7 @@
 <div class="t-name">Wishfall 1.0</div>
 <div class="t-small i2" style="margin-top:6px">The Moon, planets and meteor showers are worked out on your phone for your place and time. Your location is never sent to us.</div>
 <div class="t-cap i3" style="margin-top:10px;line-height:1.5">Planet, Earth and Moon maps: Solar System Scope, CC BY 4.0, resized and reprojected for Wishfall.</div>
-<div class="t-cap i3" style="margin-top:6px;line-height:1.5">Milky Way: Axel Mellinger, modified. Star data: d3-celestial and the HYG database (CC BY-SA 4.0). Sky maths: astronomy-engine. Place search: Open-Meteo, CC BY 4.0. Built with three.js and the Outfit font.</div>
+<div class="t-cap i3" style="margin-top:6px;line-height:1.5">Milky Way: ESO/S. Brunier (CC BY 4.0), modified. Star data: d3-celestial and the HYG database (CC BY-SA 4.0). Sky maths: astronomy-engine. Place search: Open-Meteo, CC BY 4.0. Built with three.js and the Outfit font.</div>
 </div>
 
 </div>
@@ -95,7 +95,7 @@ class Component extends DCLogic {
       const cv = document.getElementById('spacecv_you');
       if (!window.THREE || !window.WishfallSky || !cv) { this.bgT = setTimeout(bgStart, 300); return; }
       const o = (this.state && this.state.obs) || { lat: 26.9124, lon: 75.7873 };
-      this.space = window.WishfallSky.create({ canvas: cv, texUrl: './a/mw_eq_clean4.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon });
+      this.space = window.WishfallSky.create({ canvas: cv, texUrl: './a/mw_eso.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon });
       setTimeout(() => cv.classList.add('on'), 120);
       if (window.WF) window.WF.getObserver((ob) => { if (this.space) this.space.relocate(ob.lat, ob.lon); });
     };

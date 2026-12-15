@@ -79,7 +79,7 @@ iframe{position:absolute;left:0;top:0;width:390px;height:100%;border:0;backgroun
     if (!window.THREE || !window.WishfallSky) { setTimeout(startBG, 150); return; }
     var o = obs();
     bgc.style.height = stage.style.height || '844px';
-    try { bgApi = window.WishfallSky.create({ canvas: bgc, texUrl: './a/mw_eq_clean4.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon }); } catch (e) { bgApi = null; }
+    try { bgApi = window.WishfallSky.create({ canvas: bgc, texUrl: './a/mw_eso.jpg', mode: 'bg', interactive: false, az: 150, alt: 55, fov: 70, sid: 140, gain: 1.7, starScale: 1.2, lat: o.lat, lon: o.lon }); } catch (e) { bgApi = null; }
     if (!bgApi) { setTimeout(startBG, 400); return; }
     setTimeout(function () { bgc.classList.add('on'); }, 120);
   }
