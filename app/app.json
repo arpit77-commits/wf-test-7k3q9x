@@ -15,7 +15,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "blockedPermissions": ["android.permission.ACCESS_FINE_LOCATION"],
+      "blockedPermissions": ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACTIVITY_RECOGNITION"],
       "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.HIGH_SAMPLING_RATE_SENSORS", "android.permission.WAKE_LOCK", "android.permission.VIBRATE"]
     },
     "plugins": [

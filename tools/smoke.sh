@@ -64,6 +64,7 @@ echo "$X" | grep -q 'Upcoming events' || fail "Back from Sky did not return to T
 # location: the app must ask only for approximate location, and that must be enough to work
 PD=$(adb shell dumpsys package $PKG)
 echo "$PD" | grep -q "android.permission.ACCESS_FINE_LOCATION" && fail "precise location is still in the app (should be approximate only)"
+echo "$PD" | grep -q "android.permission.ACTIVITY_RECOGNITION" && fail "step-counter permission is in the app (Play treats it as a health app)"
 echo "$PD" | grep -q "android.permission.ACCESS_COARSE_LOCATION: granted=true" || fail "approximate location permission missing or not granted"
 LL=$( (cat /tmp/lc.txt; adb logcat -d) | grep -o "WFLOG location: [a-z ]*" | sort -u | tr '\n' '|')
 note "location log: $LL"
