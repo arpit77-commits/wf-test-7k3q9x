@@ -78,8 +78,10 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb exec-out screencap -p > /tmp/rot.png
 adb shell settings put system user_rotation 0
 python3 - <<'PY' || fail "the app turned sideways on a phone (it must stay upright)"
-from PIL import Image
-w,h=Image.open('/tmp/rot.png').size
+import struct
+d=open('/tmp/rot.png','rb').read(24)
+if d[:8]!=b'\x89PNG\r\n\x1a\n': raise SystemExit(1)
+w,h=struct.unpack('>II',d[16:24])
 print("::notice::SMOKE: turned-phone screen %dx%d"%(w,h)); raise SystemExit(0 if h>w else 1)
 PY
 note "phone stays upright when turned"
