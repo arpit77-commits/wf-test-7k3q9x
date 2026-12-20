@@ -6,7 +6,10 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
 import android.os.Bundle
+import android.view.Surface
+import android.view.WindowManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -56,9 +59,31 @@ class WfOrientationModule : Module(), SensorEventListener {
       f.declination.toDouble()
     }
 
+    // how the screen is turned: 0 upright, 1 = 90°, 2 = 180°, 3 = 270° (phones are always 0)
+    Function("rotation") {
+      screenRotation()
+    }
+
     OnDestroy {
       manager?.unregisterListener(this@WfOrientationModule)
       manager = null
+    }
+  }
+
+  private var rotNow = Surface.ROTATION_0
+  private var rotAt = 0L
+
+  private fun screenRotation(): Int {
+    return try {
+      val act = appContext.currentActivity
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        act?.display?.rotation ?: Surface.ROTATION_0
+      } else {
+        @Suppress("DEPRECATION")
+        (act?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+      }
+    } catch (e: Exception) {
+      Surface.ROTATION_0
     }
   }
 
@@ -73,9 +98,14 @@ class WfOrientationModule : Module(), SensorEventListener {
     SensorManager.getRotationMatrixFromVector(rot, event.values)
     val c = Math.cos(declRad)
     val s = Math.sin(declRad)
-    // back camera (device -Z) and top of the screen (device +Y), in east/north/up
+    // how the screen is turned (only big screens can turn); checked twice a second
+    if (now - rotAt > 500) { rotAt = now; rotNow = screenRotation() }
+    // back camera (device -Z) and the top edge of the screen, in east/north/up.
+    // Upright the top is device +Y; turned 90° it is +X, 180° it is -Y, 270° it is -X.
     val e = -rot[2].toDouble(); val n = -rot[5].toDouble(); val u = -rot[8].toDouble()
-    val te = rot[1].toDouble(); val tn = rot[4].toDouble(); val tu = rot[7].toDouble()
+    val col = when (rotNow) { Surface.ROTATION_90, Surface.ROTATION_270 -> 0; else -> 1 }
+    val sg = when (rotNow) { Surface.ROTATION_180, Surface.ROTATION_270 -> -1.0; else -> 1.0 }
+    val te = sg * rot[col].toDouble(); val tn = sg * rot[3 + col].toDouble(); val tu = sg * rot[6 + col].toDouble()
     // estimated heading error in degrees (Android 4.3+, -1 when the phone does not say)
     val headErr = if (event.values.size > 4 && event.values[4] >= 0f) Math.toDegrees(event.values[4].toDouble()) else -1.0
     sendEvent("onDir", Bundle().apply {

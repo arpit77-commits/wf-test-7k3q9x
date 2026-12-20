@@ -63,11 +63,16 @@ iframe{position:absolute;left:0;top:0;width:390px;height:100%;border:0;backgroun
   var MAXTABS = TIER >= 2 ? 4 : 3;
   var WARM = TIER >= 2 ? ['Events', 'You', 'Sky'] : ['Events', 'You'];
 
-  /* ---- fit: full width, the height follows the screen ---- */
+  /* ---- fit: phones: full width, the height follows the screen.
+     Big screens (tablets, open foldables, a turned tablet): the app is never scaled more than 1.6x
+     and always keeps at least 600 points of height, centred with dark sides. ---- */
   function fit() {
-    var W = window.innerWidth || 390, H = window.innerHeight || 844, S = W / 390;
-    stage.style.transform = 'scale(' + S + ')';
+    var W = window.innerWidth || 390, H = window.innerHeight || 844, S = Math.min(W / 390, 1.6);
+    if (H / S < 600) S = H / 600;
+    var L = Math.max(0, Math.round((W - 390 * S) / 2));
+    stage.style.transform = (L ? 'translate(' + L + 'px,0) ' : '') + 'scale(' + S + ')';
     stage.style.height = Math.round(H / S) + 'px';
+    if (bgc && bgApi) bgc.style.height = stage.style.height;
   }
   fit(); window.addEventListener('resize', fit);
 

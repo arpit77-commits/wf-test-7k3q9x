@@ -3,7 +3,7 @@
     "name": "Wishfall",
     "slug": "wishfall-test",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#04060f",
@@ -20,6 +20,8 @@
     },
     "plugins": [
       "./plugins/withWww.js",
+      "./plugins/withPhonePortrait.js",
+      ["expo-build-properties", { "android": { "enableMinifyInReleaseBuilds": true, "extraProguardRules": "-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }\n-keep class com.reactnativecommunity.webview.** { *; }\n-keep class com.reactnativecommunity.asyncstorage.** { *; }\n-keep class expo.modules.wforientation.** { *; }" } }],
       ["expo-notifications", { "color": "#cfdbff" }],
       ["expo-location", { "locationAlwaysAndWhenInUsePermission": "Wishfall uses your location to work out your sky.", "isAndroidBackgroundLocationEnabled": false }]
     ]

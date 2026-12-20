@@ -70,4 +70,17 @@ LL=$( (cat /tmp/lc.txt; adb logcat -d) | grep -o "WFLOG location: [a-z ]*" | sor
 note "location log: $LL"
 echo "$LL" | grep -q "location: allowed" || fail "the app did not see the approximate location permission: $LL"
 echo "$LL" | grep -q "got a position" || echo "::warning::SMOKE: emulator gave no position yet (not an app problem): $LL"
+# the pages and the app must still talk to each other (this bridge must survive the release build's code packing)
+(cat /tmp/lc.txt; adb logcat -d) | grep -q "WFLOG WF shell script started" || fail "no message from the pages reached the app (WebView bridge broken)"
+note "page-to-app bridge OK"
+# phones stay upright: turn the phone sideways and the app must stay portrait
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
+adb exec-out screencap -p > /tmp/rot.png
+adb shell settings put system user_rotation 0
+python3 - <<'PY' || fail "the app turned sideways on a phone (it must stay upright)"
+from PIL import Image
+w,h=Image.open('/tmp/rot.png').size
+print("::notice::SMOKE: turned-phone screen %dx%d"%(w,h)); raise SystemExit(0 if h>w else 1)
+PY
+note "phone stays upright when turned"
 note "ALL SMOKE CHECKS PASSED"

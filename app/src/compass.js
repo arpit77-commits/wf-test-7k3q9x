@@ -111,14 +111,17 @@ async function startAccMag(onVec, onStatus, alive) {
   Magnetometer.setUpdateInterval(20);
   const fg = vecFilter(0.3, 0.5, 1.0), fm = vecFilter(0.35, 1.0, 1.0), fo = vecFilter(0.5, 1.0, 1.0); // tuned in a noise simulation
   const send = sender(onVec);
-  let g = null, m = null;
+  let g = null, m = null, scrRot = 0, scrAt = 0;
   const rot = (v) => { if (!declDeg) return v; const r = declDeg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [v[0] * c + v[1] * s, v[1] * c - v[0] * s, v[2]]; };
   const compute = (t) => {
     if (!g || !m || !alive()) return;
     const H = norm(cross(m, g)); const A = norm(g); if (!H || !A) return;
     const M = cross(A, H);
     const d = norm([-H[2], -M[2], -A[2]]); if (!d) return; // back camera, east/north/up
-    const top = norm([H[1], M[1], A[1]]); // top of the screen
+    // top edge of the screen: device +Y upright; +X, -Y, -X when a big screen is turned 90°, 180°, 270°
+    if (t - scrAt > 500) { scrAt = t; try { scrRot = (WfOrientation && WfOrientation.rotation) ? (WfOrientation.rotation() | 0) : 0; } catch (e) { scrRot = 0; } }
+    const k = (scrRot === 1 || scrRot === 3) ? 0 : 1, sg = (scrRot === 2 || scrRot === 3) ? -1 : 1;
+    const top = norm([sg * H[k], sg * M[k], sg * A[k]]);
     send(fo(lookVector(rot(d), top ? rot(top) : null), t), t);
   };
   const s1 = Accelerometer.addListener((d) => { const v = norm([d.x, d.y, d.z]); if (!v) return; const t = Date.now(); g = fg(v, t); compute(t); });
