@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <title>Moon</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1793693582"></script>
-<script src="./support.js?v=1793693582"></script>
-<script src="./a/wishfall-ui6.js?v=1793693582"></script>
-<script src="./a/three.min.js?v=1793693582"></script>
-<script src="./a/astronomy.browser.min.js?v=1793693582"></script>
-<script src="./a/wishfall-astro3.js?v=1793693582"></script>
-<script src="./a/wishfall-moon4.js?v=1793693582"></script>
-<script src="./a/wishfall-events9.js?v=1793693582"></script>
+<script src="./bridge.js?v=1797950204"></script>
+<script src="./support.js?v=1797950204"></script>
+<script src="./a/wishfall-ui6.js?v=1797950204"></script>
+<script src="./a/three.min.js?v=1797950204"></script>
+<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
+<script src="./a/wishfall-astro3.js?v=1797950204"></script>
+<script src="./a/wishfall-moon4.js?v=1797950204"></script>
+<script src="./a/wishfall-events9.js?v=1797950204"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1793693582" rel="stylesheet">
+<link href="./outfit.css?v=1797950204" rel="stylesheet">
 </helmet>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:var(--wf-space);color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -199,7 +199,7 @@ class Component extends DCLogic {
     for (let i = -3; i <= 3; i++) {
       const o2 = off + i, dd = this.dayStart(o2), sd = new Date(dd.getTime() + 21 * 3600000);
       const dg = A.MoonPhase(sd), il = Math.round(A.Illumination(A.Body.Moon, sd).phase_fraction * 100);
-      const pp = { path: '', tf: '' }, on = i === 0; const mw = WF.moonToday(o, sd); const wth = (this.thumb && this.thumb.isReady()) ? this.thumb.url(mw.L, mw.rot) : BLANK;
+      const pp = { path: '', tf: '' }, on = i === 0; const mw = (WF.moonLight || WF.moonToday)(o, sd); const wth = (this.thumb && this.thumb.url(mw.L, mw.rot)) || BLANK;
       week.push({ wd: o2 === 0 ? 'Today' : WK[dd.getDay()], thumb: wth, pct: il + '%', aria: WK[dd.getDay()] + ' ' + dd.getDate() + ' ' + MON[dd.getMonth()] + ', ' + il + '% lit',
         pick: () => this.go(o2),
         style: 'border:1px solid ' + (on ? 'rgba(255,255,255,.4)' : 'transparent') + ';background:' + (on ? 'var(--wf-fill-2)' : 'none') + ';color:' + (on ? 'var(--wf-ink-1)' : 'var(--wf-ink-2)') + ';border-radius:16px;min-height:58px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:' + (on ? 500 : 400) });
@@ -211,7 +211,7 @@ class Component extends DCLogic {
     const phases = ph.map((x, i) => {
       const dd = new Date(x.date.getFullYear(), x.date.getMonth(), x.date.getDate()); const diff = Math.round((dd - today0) / 86400000);
       const rel = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > 0 ? 'in ' + diff + ' days' : -diff + ' days ago';
-      const mp = WF.moonToday(o, x.date); const pth = (this.thumb && this.thumb.isReady()) ? this.thumb.url(mp.L, mp.rot) : BLANK;
+      const mp = (WF.moonLight || WF.moonToday)(o, x.date); const pth = (this.thumb && this.thumb.url(mp.L, mp.rot)) || BLANK;
       return { name: x.name, thumb: pth, date: WK[dd.getDay()] + ', ' + dd.getDate() + ' ' + MON[dd.getMonth()] + ' · ' + WF.fmtTime(x.date), rel: rel, border: i === 0 ? '0' : '1px solid rgba(255,255,255,.12)' };
     });
     return Object.assign(base, {

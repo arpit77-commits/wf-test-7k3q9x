@@ -58,22 +58,63 @@
     return { master: master, schedule: schedule };
   }
 
-  var ctx = null, g = null, timer = null, on = false;
+  // Playback: the sound above is made ONCE, in the background (an offline render that runs on the audio
+  // thread, not the screen's thread), into a 60 second loop with a smooth join. Then it is simply replayed.
+  // Replaying a loop costs almost nothing, so slow phones no longer stutter or crackle while the 3D sky runs.
+  var SR = 22050, LOOP = 60, XF = 4, PRE = 7;   // sample rate, loop length, join fade, warm-up (reverb fills in)
+  var ctx = null, master = null, srcNode = null, loopBuf = null, making = false, on = false, failed = false;
+  function makeLoop(done) {
+    if (loopBuf || making || failed) return; making = true;
+    try {
+      var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, total = PRE + LOOP + XF;
+      var oc = new OC(2, Math.floor(SR * total), SR), b = build(oc, oc.destination);
+      b.master.gain.setValueAtTime(LEVEL, 0); b.schedule(total);
+      var p = oc.startRendering(), fin = function (raw) {
+        try {
+          var n = Math.floor(SR * LOOP), f = Math.floor(SR * XF), p0 = Math.floor(SR * PRE), out = ctx.createBuffer(2, n, SR);
+          for (var c = 0; c < 2; c++) {
+            var src = raw.getChannelData(c), dst = out.getChannelData(c);
+            for (var i = 0; i < n; i++) dst[i] = src[p0 + i];
+            // the end of the loop flows into the start: blend the first seconds with what came right after the end
+            for (var j = 0; j < f; j++) { var t = j / f; dst[j] = src[p0 + j] * Math.sqrt(t) + src[p0 + n + j] * Math.sqrt(1 - t); }
+          }
+          // same loudness every time (the notes are random): match the original level, never above 0.8 peak
+          var ss = 0, pk = 0, m = 0;
+          for (var c2 = 0; c2 < 2; c2++) { var d2 = out.getChannelData(c2); for (var k = 0; k < n; k++) { var v = Math.abs(d2[k]); ss += v * v; if (v > pk) pk = v; m++; } }
+          var rms = Math.sqrt(ss / Math.max(1, m)), gn = rms > 0 ? Math.min(0.085 / rms, 0.8 / Math.max(pk, 1e-6)) : 1;
+          if (Math.abs(gn - 1) > 0.01) for (var c3 = 0; c3 < 2; c3++) { var d3 = out.getChannelData(c3); for (var q = 0; q < n; q++) d3[q] *= gn; }
+          loopBuf = out;
+        } catch (e) { failed = true; }
+        making = false; done();
+      };
+      if (p && p.then) p.then(fin, function () { making = false; failed = true; }); else oc.oncomplete = function (e) { fin(e.renderedBuffer); };
+    } catch (e) { making = false; failed = true; }
+  }
+  function play() {
+    if (!on || !loopBuf || !ctx) return;
+    try {
+      if (!srcNode) { srcNode = ctx.createBufferSource(); srcNode.buffer = loopBuf; srcNode.loop = true; srcNode.connect(master); srcNode.start(); }
+      if (ctx.state === 'suspended') ctx.resume();
+      var t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(1, t + 4);
+    } catch (e) {}
+  }
   function start(retry) {
     if (on) { if (retry && ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} } return; }
     on = true;
     try {
-      if (!ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); g = build(ctx, ctx.destination); }
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        try { ctx = new AC({ latencyHint: 'playback' }); } catch (e) { ctx = new AC(); }   // bigger sound buffer: steadier on slow phones
+        master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      }
       if (ctx.state === 'suspended') ctx.resume();
-      var t = ctx.currentTime; g.master.gain.cancelScheduledValues(t); g.master.gain.setValueAtTime(g.master.gain.value, t); g.master.gain.linearRampToValueAtTime(LEVEL, t + 4);
-      g.schedule(t + 12); clearInterval(timer); timer = setInterval(function () { g.schedule(ctx.currentTime + 12); }, 4000);
+      if (loopBuf) play(); else makeLoop(play);
     } catch (e) {}
   }
   function stop(fast) {
     if (!on) return; on = false;
     try {
-      var t = ctx.currentTime; g.master.gain.cancelScheduledValues(t); g.master.gain.setValueAtTime(g.master.gain.value, t); g.master.gain.linearRampToValueAtTime(0, t + (fast ? 0.3 : 1.5));
-      clearInterval(timer); timer = null;
+      var t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + (fast ? 0.3 : 1.5));
       setTimeout(function () { if (!on && ctx && ctx.state === 'running') ctx.suspend(); }, fast ? 400 : 1700);
     } catch (e) {}
   }
@@ -85,5 +126,5 @@
     b.schedule(seconds);
     return oc.startRendering();
   }
-  window.WishfallAmbience = { start: start, stop: stop, isOn: function () { return on; }, render: render };
+  window.WishfallAmbience = { start: start, stop: stop, isOn: function () { return on; }, render: render, _loop: function () { return loopBuf; } };
 })();

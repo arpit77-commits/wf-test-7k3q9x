@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <title>Tonight</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1793693582"></script>
-<script src="./support.js?v=1793693582"></script>
-<script src="./a/wishfall-ui6.js?v=1793693582"></script>
-<script src="./a/three.min.js?v=1793693582"></script>
-<script src="./a/astronomy.browser.min.js?v=1793693582"></script>
-<script src="./a/wishfall-astro3.js?v=1793693582"></script>
-<script src="./a/wishfall-moon4.js?v=1793693582"></script>
-<script src="./a/wishfall-events9.js?v=1793693582"></script>
+<script src="./bridge.js?v=1797950204"></script>
+<script src="./support.js?v=1797950204"></script>
+<script src="./a/wishfall-ui6.js?v=1797950204"></script>
+<script src="./a/three.min.js?v=1797950204"></script>
+<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
+<script src="./a/wishfall-astro3.js?v=1797950204"></script>
+<script src="./a/wishfall-moon4.js?v=1797950204"></script>
+<script src="./a/wishfall-events9.js?v=1797950204"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1793693582" rel="stylesheet">
+<link href="./outfit.css?v=1797950204" rel="stylesheet">
 </helmet>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:var(--wf-space);color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -72,7 +72,7 @@
 </div>
 <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
 <sc-for list="{{events}}" as="e" hint-placeholder-count="3">
-<a class="fg press rise" href="Event.dc.html" onClick="{{e.open}}" style="--i:{{e.i}};display:flex;align-items:center;gap:14px;height:96px;padding:0 16px 0 12px;border-radius:var(--wf-r-card);overflow:hidden">
+<sc-if value="{{e.isShower}}" hint-placeholder-val="{{true}}"><a class="fg press rise" href="Event.dc.html" onClick="{{e.open}}" style="--i:{{e.i}};display:flex;align-items:center;gap:14px;height:96px;padding:0 16px 0 12px;border-radius:var(--wf-r-card);overflow:hidden">
 <span style="{{e.ring}}">{{e.score}}<span style="font-size:11px;font-weight:500;margin-left:1px;opacity:.85">%</span></span>
 <span style="display:flex;flex-direction:column;flex:1;min-width:0;gap:1px">
 <span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="t-name el" style="min-width:0">{{e.name}}</span><span class="vp" style="color:{{e.tone}}"><span class="dot" style="color:{{e.tone}}"></span>{{e.verdict}}</span></span>
@@ -80,7 +80,16 @@
 <span class="t-cap i3 el">{{e.detail}}</span>
 </span>
 <span class="i3" style="display:flex;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
-</a>
+</a></sc-if>
+<sc-if value="{{e.isOther}}" hint-placeholder-val="{{false}}"><a class="fg press rise" href="{{e.href}}" onClick="{{e.open}}" style="--i:{{e.i}};display:flex;align-items:center;gap:14px;height:96px;padding:0 16px 0 12px;border-radius:var(--wf-r-card);overflow:hidden">
+<span style="position:relative;flex:none;width:48px;height:48px;display:block"><sc-for list="{{e.layers}}" as="ly" hint-placeholder-count="1"><img src="{{ly.src}}" alt="" style="position:absolute;left:{{ly.l}}%;top:{{ly.t}}%;width:{{ly.w}}%;display:block"></sc-for></span>
+<span style="display:flex;flex-direction:column;flex:1;min-width:0;gap:1px">
+<span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="t-name el" style="min-width:0">{{e.name}}</span><span class="vp" style="color:{{e.tone}}"><span class="dot" style="color:{{e.tone}}"></span>{{e.verdict}}</span></span>
+<span class="t-cap i2 el">{{e.when}}</span>
+<span class="t-cap i3 el">{{e.detail}}</span>
+</span>
+<span class="i3" style="display:flex;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+</a></sc-if>
 </sc-for>
 </div>
 
@@ -149,8 +158,23 @@ class Component extends DCLogic {
     const tp = (d) => { const t = WF.fmtTime(d); const i = t.lastIndexOf(' '); return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 1)]; };
     const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], WK = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const shortDate = WK[now.getDay()] + ', ' + now.getDate() + ' ' + MON[now.getMonth()];
-    const evs = WF.upcoming(s.obs, now).slice(0, 3);
-    const tone = { Go: '#7ee7c7', Maybe: '#ffc46b', Skip: '#ff8f9c' };
+    const tone = { Go: '#7ee7c7', Maybe: '#ffc46b', Skip: '#ff8f9c', Info: '#cfdbff' };
+    // the 3 nearest events of every kind (meteor showers, full Moons and Supermoons, eclipses, planets, seasons), like the Events tab
+    const mark = () => { if (window.WFUI) window.WFUI.mark('fwd', 'tonight', 'Main.dc.html'); };
+    const evAll = [];
+    try { WF.upcoming(s.obs, now).forEach((e) => evAll.push({ key: e.days, isShower: true, isOther: false, name: e.name, score: e.score, verdict: e.verdict, tone: tone[e.verdict],
+      when: e.label.replace('Night of ', '') + ' · ' + e.inTxt,
+      detail: 'Best ' + e.bestTime + ' · ' + (e.best.moonUp ? 'Moon ' + Math.round(e.best.ill * 100) + '% lit' : 'No Moon'),
+      ring: 'width:48px;height:48px;border-radius:24px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:' + tone[e.verdict] + ';border:2px solid ' + tone[e.verdict] + ';background:var(--wf-fill)',
+      open: () => { try { localStorage.setItem('wf_event', e.id); } catch (err) {} mark(); } })); } catch (er) {}
+    if (window.WFE) {
+      const WE = window.WFE;
+      try { WE.moonEvents(s.obs, now, 75).forEach((e) => evAll.push({ key: e.days, isShower: false, isOther: true, name: e.name, layers: WE.layers(e.icon), verdict: e.chip || 'Bright', tone: tone.Maybe, when: e.whenTxt, detail: e.detail, href: 'Moon.dc.html',
+        open: () => { try { localStorage.setItem('wf_moon_go', JSON.stringify({ off: e.days, t: Date.now() })); } catch (err) {} mark(); } })); } catch (er) {}
+      try { WE.build(s.obs, now).forEach((e) => evAll.push({ key: e.days, isShower: false, isOther: true, name: e.name, layers: WE.layers(e.icon), verdict: e.verdict, tone: tone[e.verdict] || tone.Info, when: e.whenTxt, detail: e.detail, href: 'Sight.dc.html',
+        open: () => { try { localStorage.setItem('wf_sight', e.id); } catch (err) {} mark(); } })); } catch (er) {}
+    }
+    const evs = evAll.sort((a, b) => a.key - b.key).slice(0, 3);
     let mwo = null;
     try {
       if (window.WFUI && window.WFUI.prefs().darkSite && window.WFMW) {
@@ -183,13 +207,7 @@ class Component extends DCLogic {
       ev2Label: other.label, ev2Time: WF.fmtTime(other.d) + (other.d && dayLbl(other.d) !== 'Today' ? ' ' + dayLbl(other.d).toLowerCase() : ''),
       next: m.next.replace(' moon', ''),
       moonCap: m.up ? 'In the sky now' : 'Not up yet',
-      events: evs.map((e, i) => ({ i: 7 + i,
-        name: e.name, score: e.score, verdict: e.verdict, tone: tone[e.verdict],
-        when: e.label.replace('Night of ', '') + ' · ' + e.inTxt,
-        detail: 'Best ' + e.bestTime + ' · ' + (e.best.moonUp ? 'Moon ' + Math.round(e.best.ill * 100) + '% lit' : 'No Moon'),
-        ring: 'width:48px;height:48px;border-radius:24px;flex:none;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:' + tone[e.verdict] + ';border:2px solid ' + tone[e.verdict] + ';background:var(--wf-fill)',
-        open: () => { try { localStorage.setItem('wf_event', e.id); } catch (err) {} if (window.WFUI) window.WFUI.mark('fwd', 'tonight', 'Main.dc.html'); }
-      }))
+      events: evs.map((e, i) => Object.assign(e, { i: 7 + i }))
     };
   }
 }

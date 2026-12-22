@@ -37,8 +37,31 @@ function phaseName(deg){var p=((deg%360)+360)%360;
  if(p<6||p>=354)return 'New moon'; if(p<84)return 'Waxing crescent'; if(p<96)return 'First quarter'; if(p<174)return 'Waxing gibbous'; if(p<186)return 'Full moon'; if(p<264)return 'Waning gibbous'; if(p<276)return 'Last quarter'; return 'Waning crescent';}
 function moonNote(il){ if(il>=85)return 'Very bright tonight. It hides faint stars and most shooting stars.'; if(il>=55)return 'Bright tonight. Faint stars are washed out.'; if(il>=25)return 'Fairly dim. Good enough for most sky watching.'; if(il>=8)return 'A thin Moon. The sky stays nice and dark.'; return 'Almost no Moon. The darkest, best sky of the month.';}
 function nextEv(body,dir,o,date){try{var t=A.SearchRiseSet(body,obsOf(o),dir,date,2);return t?t.date:null;}catch(e){return null;}}
+// the same place and moment always give the same answer, so answers are remembered (pages ask again on every redraw)
+var _mtc={},_mtn=0;
 function moonToday(o,date){
  date=date||new Date();
+ var k=o.lat+','+o.lon+','+date.getTime(),h=_mtc[k]; if(h){var c={};for(var x in h)c[x]=h[x];if(h.L)c.L=h.L.slice();return c;}
+ var r=moonToday0(o,date); if(++_mtn>400){_mtc={};_mtn=1;} _mtc[k]=r; var c2={};for(var y in r)c2[y]=r[y];if(r.L)c2.L=r.L.slice();return c2;
+}
+// only the lighting of the Moon picture (direction of sunlight L, tilt rot): the same maths as moonToday, without the slow searches
+var _mlc={},_mln=0;
+function moonLight(o,date){
+ date=date||new Date(); var k=o.lat+','+o.lon+','+date.getTime(),h=_mlc[k]; if(h)return {L:h.L.slice(),rot:h.rot};
+ var m=hz(A.Body.Moon,date,o), s=hz(A.Body.Sun,date,o);
+ var ill=A.Illumination(A.Body.Moon,date);
+ var mv=vec(m.az,m.alt), sv=vec(s.az,s.alt);
+ var up=[0,1,0]; var upp=norm([up[0]-dot(up,mv)*mv[0],up[1]-dot(up,mv)*mv[1],up[2]-dot(up,mv)*mv[2]]);
+ var right=norm(cross(mv,upp));
+ var sp=[sv[0]-dot(sv,mv)*mv[0],sv[1]-dot(sv,mv)*mv[1],sv[2]-dot(sv,mv)*mv[2]];
+ var ph=ill.phase_angle*D;
+ var sl=norm(sp); var sx=dot(sl,right), sy=dot(sl,upp);
+ var sn=Math.hypot(sx,sy)||1; var L=[Math.sin(ph)*sx/sn,Math.sin(ph)*sy/sn,Math.cos(ph)];
+ var gast=A.SiderealTime(date); var lst=((gast+o.lon/15)%24+24)%24; var H=(lst-m.ra)*15*D; var phi=o.lat*D, dl=m.dec*D;
+ var q=Math.atan2(Math.sin(H),Math.tan(phi)*Math.cos(dl)-Math.sin(dl)*Math.cos(H));
+ if(++_mln>400){_mlc={};_mln=1;} _mlc[k]={L:L,rot:q}; return {L:L.slice(),rot:q};
+}
+function moonToday0(o,date){
  var m=hz(A.Body.Moon,date,o), s=hz(A.Body.Sun,date,o);
  var ill=A.Illumination(A.Body.Moon,date); var il=Math.round(ill.phase_fraction*100);
  var deg=A.MoonPhase(date);
@@ -99,5 +122,5 @@ function getObserver(cb){
  cb(o); if(o&&o.manual)return;
  try{ var _app=false;try{_app=!!(window.ReactNativeWebView||(window.top&&window.top.ReactNativeWebView));}catch(e){} if(!_app&&navigator.geolocation){ navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){},{timeout:5000,maximumAge:600000}); } }catch(e){}
 }
-window.WF={SHOWERS:SHOWERS,moonToday:moonToday,greeting:greeting,dateLine:dateLine,fmtTime:fmtTime,fmtWhen:fmtWhen,dirName:dirName,cap:cap,evalShower:evalShower,upcoming:upcoming,getObserver:getObserver,DEF:DEF,verdict:verdict,setPlace:function(o){try{localStorage.setItem('wf_obs',JSON.stringify(o));}catch(e){}},useGps:function(cb,fail){try{var _t=window.top;if(_t&&_t.ReactNativeWebView){_t.__wfGpsCb=function(n){if(n){cb(n);}else if(fail){fail();}};_t.ReactNativeWebView.postMessage(JSON.stringify({t:'gps'}));setTimeout(function(){if(_t.__wfGpsCb){_t.__wfGpsCb=null;if(fail)fail();}},20000);return;}}catch(e){}try{navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){if(fail)fail();},{timeout:8000,maximumAge:600000});}catch(e){if(fail)fail();}}};
+window.WF={SHOWERS:SHOWERS,moonToday:moonToday,moonLight:moonLight,greeting:greeting,dateLine:dateLine,fmtTime:fmtTime,fmtWhen:fmtWhen,dirName:dirName,cap:cap,evalShower:evalShower,upcoming:upcoming,getObserver:getObserver,DEF:DEF,verdict:verdict,setPlace:function(o){try{localStorage.setItem('wf_obs',JSON.stringify(o));}catch(e){}},useGps:function(cb,fail){try{var _t=window.top;if(_t&&_t.ReactNativeWebView){_t.__wfGpsCb=function(n){if(n){cb(n);}else if(fail){fail();}};_t.ReactNativeWebView.postMessage(JSON.stringify({t:'gps'}));setTimeout(function(){if(_t.__wfGpsCb){_t.__wfGpsCb=null;if(fail)fail();}},20000);return;}}catch(e){}try{navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){if(fail)fail();},{timeout:8000,maximumAge:600000});}catch(e){if(fail)fail();}}};
 })();

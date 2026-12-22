@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <title>Sky</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1793693582"></script>
-<script src="./support.js?v=1793693582"></script>
-<script src="./a/wishfall-ui6.js?v=1793693582"></script>
-<script src="./a/three.min.js?v=1793693582"></script>
-<script src="./a/astronomy.browser.min.js?v=1793693582"></script>
-<script src="./a/wishfall-astro3.js?v=1793693582"></script>
-<script src="./a/wishfall-deep3.js?v=1793693582"></script><script src="./a/wishfall-sky19.js?v=1793693582"></script>
-<script src="./a/wishfall-ambience.js?v=1793693582"></script>
-<script src="./a/wishfall-planet.js?v=1793693582"></script>
+<script src="./bridge.js?v=1797950204"></script>
+<script src="./support.js?v=1797950204"></script>
+<script src="./a/wishfall-ui6.js?v=1797950204"></script>
+<script src="./a/three.min.js?v=1797950204"></script>
+<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
+<script src="./a/wishfall-astro3.js?v=1797950204"></script>
+<script src="./a/wishfall-deep3.js?v=1797950204"></script><script src="./a/wishfall-sky19.js?v=1797950204"></script>
+<script src="./a/wishfall-ambience.js?v=1797950204"></script>
+<script src="./a/wishfall-planet.js?v=1797950204"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1793693582" rel="stylesheet">
+<link href="./outfit.css?v=1797950204" rel="stylesheet">
 </helmet><style>#lb_sirius,#lb_rigel,#lb_aldeb,#lb_procyon,#lb_capella{display:none!important}</style>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:#03040b;color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -39,13 +39,13 @@
 <div class="fade rise" style="--i:0;position:absolute;left:24px;right:24px;top:24px;display:flex;align-items:center;gap:12px;opacity:{{exploreOn}};pointer-events:{{exploreEvents}}">
 <button class="fg press" onClick="{{go3d}}" aria-pressed="{{followOn}}" aria-label="3D view: follow the compass" style="flex:none;white-space:nowrap;height:48px;padding:0 16px 0 14px;border-radius:24px;color:#fff;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;{{followCss}}">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 6v12a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16.5"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/></svg>3D view</button>
-<div class="fg" style="flex:1;min-width:0;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;white-space:nowrap">{{heading}}</div>
+<div class="fg" style="flex:1;min-width:0;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;white-space:nowrap"><span id="hd1">{{heading}}</span></div>
 <button class="fg press" aria-label="Search the sky" onClick="{{openSearch}}" style="flex:none;width:48px;height:48px;border-radius:24px;color:#fff;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
 </div>
 
 <!-- explore: live label (read only, the Sky is always now) -->
 <div class="fade rise" style="--i:1;position:absolute;left:0;right:0;top:84px;display:flex;justify-content:center;opacity:{{exploreOn}};pointer-events:none">
-<div class="fg chip t-small"><span class="dot" style="color:var(--wf-go);width:6px;height:6px"></span><span>Live · {{clock}} · {{place}}</span></div>
+<div class="fg chip t-small" style="pointer-events:{{exploreEvents}}"><span class="dot" style="color:var(--wf-go);width:6px;height:6px"></span><span>Live · {{clock}} · {{place}}</span></div>
 </div>
 
 <!-- explore: sound on/off -->
@@ -65,10 +65,10 @@
 <!-- 3D mode -->
 <div class="fade" style="position:absolute;left:24px;right:24px;top:24px;display:flex;align-items:center;gap:12px;opacity:{{threeOn}};pointer-events:{{threeEvents}}">
 <button class="fg press" onClick="{{back}}" style="flex:none;height:48px;padding:0 16px 0 12px;border-radius:24px;color:#fff;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
-<div class="fg" style="flex:1;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;white-space:nowrap;min-width:0;padding:0 12px;box-sizing:border-box"><span style="flex:none;width:8px;height:8px;border-radius:4px;background:#7ee7c7;box-shadow:0 0 10px #7ee7c7"></span>Compass · {{heading}}</div>
+<div class="fg" style="flex:1;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;white-space:nowrap;min-width:0;padding:0 12px;box-sizing:border-box"><span style="flex:none;width:8px;height:8px;border-radius:4px;background:#7ee7c7;box-shadow:0 0 10px #7ee7c7"></span>Compass · <span id="hd2">{{heading}}</span></div>
 </div>
 <div class="fade" style="position:absolute;left:50%;top:50%;margin:-30px 0 0 -30px;width:60px;height:60px;border-radius:30px;border:1.5px solid rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;opacity:{{threeOn}};pointer-events:none"><span style="width:4px;height:4px;border-radius:2px;background:#fff"></span></div>
-<div class="fg fade" style="position:absolute;left:24px;right:24px;bottom:40px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:14px;opacity:{{threeOn}};pointer-events:none">{{threeHint}}</div>
+<div class="fg fade" style="position:absolute;left:24px;right:24px;bottom:40px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:14px;opacity:{{threeOn}};pointer-events:{{threeEvents}}">{{threeHint}}</div>
 
 <div class="fade" style="position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(180deg,rgba(3,4,11,0),rgba(3,4,11,.6));pointer-events:none;opacity:{{exploreOn}}"></div>
 <nav class="tabbar fgn fade" data-at="{{tabAt}}" aria-label="Main" style="opacity:{{tabO}};pointer-events:{{tabEv}}">
@@ -216,7 +216,7 @@ class Component extends DCLogic {
             api.setView(self.cv.az, Math.max(-5, Math.min(85, self.cv.alt)));
           }
           const a = Math.round(V.az) % 360;
-          if (a !== lastAz) { lastAz = a; self.setState({ az: a }); }
+          if (a !== lastAz) { lastAz = a; self.azNow = a; const ht = self.headTxt(a); for (const hid of ['hd1', 'hd2']) { const he = document.getElementById(hid); if (he && he.textContent !== ht) he.textContent = ht; } }
         }
       });
       if (this.sky) {
@@ -431,6 +431,7 @@ class Component extends DCLogic {
     if (!this.cmpOn) return; this.cmpOn = false; this.cmp = null; this.cv = null; this.cmpAbs = false;
     window.removeEventListener('deviceorientationabsolute', this.cmpFn, true); window.removeEventListener('deviceorientation', this.cmpFn, true);
   }
+  headTxt(a) { return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8] + ' · ' + a + '°'; }
   pick(o, zoom) {
     this.setFollow(false);
     if (this.sky && this.state.selCon == null && !this.prevFov) this.prevFov = this.sky.V.fov;
@@ -637,11 +638,10 @@ class Component extends DCLogic {
     const res = objs.filter((o) => q ? (o.name + ' ' + (o.kw || '')).toLowerCase().indexOf(q) >= 0 : !(o.nw || o.lbl === 1)).sort((a, b) => (b.alt > 0) - (a.alt > 0) || (a.pl >= 0 ? 0 : 1) - (b.pl >= 0 ? 0 : 1) || b.alt - a.alt).slice(0, q ? 80 : 400);
     const cres = []; if (q && this.sky && this.sky.labels) this.sky.labels.forEach((L, i) => { const nick = (CINFO[L.name] || [''])[0] || ''; if ((L.name + ' ' + nick).toLowerCase().indexOf(q) < 0) return; const ea = this.sky.eqAz(L.ra, L.dec); cres.push({ name: L.name, type: 'Constellation', color: '#cfdbff', sub: ea.alt > 0 ? Math.round(ea.alt) + '° high · ' + abbr(ea.az) : 'Below the horizon now', up: ea.alt > 0 ? 1 : 0, ea: ea.alt, pick: () => this.selectCon(i) }); });
     cres.sort((a, b) => b.up - a.up || b.ea - a.ea);
-    const idx = Math.round(s.az / 45) % 8;
     const explore = s.mode === 'explore';
     return { clItems: clItems,
       navDir: s.nav, tabAt: s.tabAt,
-      heading: short[idx] + ' · ' + s.az + '°',
+      heading: this.headTxt(this.azNow != null ? this.azNow : s.az),
       onTab: () => { if (window.WFUI) window.WFUI.mark('tab', 'sky'); },
       sheetOpen: s.search ? '1' : '0',
       soundOn: this.state.soundOff ? 'false' : 'true', soundLabel: this.state.soundOff ? 'Turn space sound on' : 'Turn space sound off',

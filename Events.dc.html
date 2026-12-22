@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <title>Events</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1793693582"></script>
-<script src="./support.js?v=1793693582"></script>
-<script src="./a/wishfall-ui6.js?v=1793693582"></script>
-<script src="./a/three.min.js?v=1793693582"></script>
-<script src="./a/wishfall-moon4.js?v=1793693582"></script>
-<script src="./a/astronomy.browser.min.js?v=1793693582"></script>
-<script src="./a/wishfall-astro3.js?v=1793693582"></script>
-<script src="./a/satellite.min.js?v=1793693582"></script>
-<script src="./a/wishfall-events9.js?v=1793693582"></script>
+<script src="./bridge.js?v=1797950204"></script>
+<script src="./support.js?v=1797950204"></script>
+<script src="./a/wishfall-ui6.js?v=1797950204"></script>
+<script src="./a/three.min.js?v=1797950204"></script>
+<script src="./a/wishfall-moon4.js?v=1797950204"></script>
+<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
+<script src="./a/wishfall-astro3.js?v=1797950204"></script>
+<script src="./a/satellite.min.js?v=1797950204"></script>
+<script src="./a/wishfall-events9.js?v=1797950204"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1793693582" rel="stylesheet">
+<link href="./outfit.css?v=1797950204" rel="stylesheet">
 </helmet>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:var(--wf-space);color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -147,7 +147,7 @@ class Component extends DCLogic {
         href: 'Event.dc.html', open: () => { try { localStorage.setItem('wf_event', e.id); } catch (er) {} if (W) W.mark('fwd', 'events', 'Events.dc.html'); } });
     });
     const phaseIcon = (deg) => { const D = Math.PI / 180, r = 12, k = Math.cos(deg * D), rx = Math.max(0.01, Math.abs(k) * r).toFixed(2); const il = (1 - k) / 2; if (il < 0.02) return { path: '', tf: '' }; if (il > 0.98) return { path: 'M0 -12 A12 12 0 1 1 0 12 A12 12 0 1 1 0 -12Z', tf: '' }; return { path: 'M0 -12 A12 12 0 0 1 0 12 A' + rx + ' 12 0 0 ' + (k > 0 ? 0 : 1) + ' 0 -12Z', tf: deg < 180 ? '' : 'scale(-1 1)' }; };
-    const moonThumb = (d) => { const mm = (this.thumb && this.thumb.isReady()) ? WF.moonToday(o, d) : null; return mm ? this.thumb.url(mm.L, mm.rot) : ''; };
+    const moonThumb = (d) => { if (!this.thumb) return ''; const mm = (WF.moonLight || WF.moonToday)(o, d); return this.thumb.url(mm.L, mm.rot) || ''; };
     const dayOpen = (diff) => () => { try { localStorage.setItem('wf_moon_go', JSON.stringify({ off: diff, t: Date.now() })); } catch (er) {} if (W) W.mark('fwd', 'events', 'Events.dc.html'); };
     let q0 = now;
     for (let n = 0; n < 3; n++) {

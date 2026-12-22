@@ -10,6 +10,9 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts, Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit';
 import { startCompass, stopCompass, setCompassPlace } from './src/compass';
+// phones with less memory (same rule as the pages' lightest quality level)
+const MEM_GB = (Number(Device.totalMemory) || 0) / 1073741824;
+const SLOW = MEM_GB > 0 && MEM_GB < 4.5;
 
 // Test option: a web address here loads the pages from the web instead of from inside the app.
 // Keep '' for real use (pages load from inside the app).
@@ -145,12 +148,17 @@ function Shell() {
 
   // compass for the live sky: only while a screen asks for it AND the app is on screen
   const wantSens = useRef(false);
+  const lastOri = useRef(0);
   const sensors = useCallback(async (on) => {
     wantSens.current = !!on;
     stopCompass(); stopCmp.current = null;
     if (!on || AppState.currentState !== 'active') return;
     stopCmp.current = await startCompass(
-      (x, y, z) => run('window.__ori&&window.__ori(' + x.toFixed(5) + ',' + y.toFixed(5) + ',' + z.toFixed(5) + ');true;'),
+      (x, y, z) => {
+        // phones with less memory draw the sky at about 30 frames a second: sending the direction more often than that only adds work
+        const now = Date.now(); if (SLOW && now - lastOri.current < 33) return; lastOri.current = now;
+        run('window.__ori&&window.__ori(' + x.toFixed(5) + ',' + y.toFixed(5) + ',' + z.toFixed(5) + ');true;');
+      },
       (st) => run('window.__oriCal&&window.__oriCal(' + JSON.stringify(st) + ');true;'));
   }, [run]);
   useEffect(() => {
