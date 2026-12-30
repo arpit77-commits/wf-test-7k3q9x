@@ -33,15 +33,18 @@ Notifications.setNotificationHandler({
 // and it is what Google Play asks apps to use when precise location is not needed.
 const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
 const locAllowed = async () => { try { return await PermissionsAndroid.check(COARSE); } catch (e) { return false; } };
-const askLocPerm = async () => {
+// 'granted', 'denied', or 'blocked' (after two "Don't allow" taps Android stops showing the popup: only the
+// app's settings page can turn location back on)
+const askLocPermR = async () => {
   try {
     const r = await PermissionsAndroid.request(COARSE);
-    // after two "Don't allow" taps Android stops showing the popup; remember it so the app does not keep trying
-    if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) AsyncStorage.setItem('wf_loc_never', '1').catch(() => {});
-    else if (r === PermissionsAndroid.RESULTS.GRANTED) AsyncStorage.removeItem('wf_loc_never').catch(() => {});
-    return r === PermissionsAndroid.RESULTS.GRANTED;
-  } catch (e) { return false; }
+    if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) { AsyncStorage.setItem('wf_loc_never', '1').catch(() => {}); return 'blocked'; }
+    if (r === PermissionsAndroid.RESULTS.GRANTED) { AsyncStorage.removeItem('wf_loc_never').catch(() => {}); return 'granted'; }
+    return 'denied';
+  } catch (e) { return 'denied'; }
 };
+const askLocPerm = async () => (await askLocPermR()) === 'granted';
+const wait = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
 
 const F = { l: 'Outfit_300Light', r: 'Outfit_400Regular', m: 'Outfit_500Medium', s: 'Outfit_600SemiBold' };
 
@@ -90,7 +93,8 @@ function Setup({ onDone }) {
     const r = await Notifications.requestPermissionsAsync(); setNotif(r.status === 'granted');
     if (r.status !== 'granted') Linking.openSettings();
   };
-  const askLoc = async () => { setLoc(await askLocPerm()); };
+  // blocked (refused twice before): the popup can no longer show, so open Wishfall's settings page instead
+  const askLoc = async () => { const r = await askLocPermR(); setLoc(r === 'granted'); if (r === 'blocked') Linking.openSettings(); };
   const open = async (action, data) => { try { await IntentLauncher.startActivityAsync(action, data ? { data } : {}); } catch (e) { Linking.openSettings(); } };
   const exact = async () => { setExactSeen(true); if (api < 31) return; await open('android.settings.REQUEST_SCHEDULE_EXACT_ALARM', PKG); };
   const battery = async () => { setBatSeen(true); await open('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS'); };
@@ -149,6 +153,8 @@ function Shell() {
   // compass for the live sky: only while a screen asks for it AND the app is on screen
   const wantSens = useRef(false);
   const lastOri = useRef(0);
+  const pendForce = useRef(false);
+  const pushRef = useRef(null);
   const sensors = useCallback(async (on) => {
     wantSens.current = !!on;
     stopCompass(); stopCmp.current = null;
@@ -205,41 +211,64 @@ function Shell() {
   }, [run]);
 
   // Real location comes from Android itself (web pages inside the app cannot use GPS reliably).
+  // force = the person tapped "Use my phone's location"; start = the first check of a session.
+  // The answer goes back to the page with a reason when there is no position:
+  // 'blocked' (permission refused for good: needs the settings page), 'denied', 'off' (phone location switched off), 'nofix'.
   const pushLoc = useCallback(async (force, start) => {
-    if (locBusy.current) return;
+    if (locBusy.current) { if (force) pendForce.current = true; return; }   // a tap while a check runs is not lost: it runs right after
     if (!force && Date.now() - locAt.current < 20 * 60000) return;
     locBusy.current = true;
-    let res = null, allowed = false;
+    let res = null, allowed = false, why = '';
     try {
       allowed = await locAllowed();
       // ask at the start of every session (not right after the first-run setup, which has just asked)
-      if (!allowed && (force || (start && !setupShownThisSession && (await AsyncStorage.getItem('wf_loc_never')) !== '1'))) allowed = await askLocPerm();
-      note('location: ' + (allowed ? 'allowed' : 'not allowed'));
+      if (!allowed && (force || (start && !setupShownThisSession && (await AsyncStorage.getItem('wf_loc_never')) !== '1'))) {
+        const r = await askLocPermR(); allowed = r === 'granted'; if (r === 'blocked') why = 'blocked';
+      }
+      if (!allowed && !why) why = 'denied';
+      note('location: ' + (allowed ? 'allowed' : 'not allowed' + (why ? ' (' + why + ')' : '')));
       if (allowed) {
         let pos = null;
         try { pos = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60000 }); } catch (e) {}
-        // Google's "turn on device location" popup may show only at the start of a session or when the person taps
-        // "Use my phone's location"; the quiet refresh when coming back to the app never shows it (else it would keep coming back)
-        if (!pos || force) { try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: !!(force || start) }), new Promise((r) => setTimeout(() => r(null), 12000))]) || pos; } catch (e) {} }
+        if (!pos || force) {
+          // Google's "turn on device location" popup may show only at the start of a session or when the person taps
+          // the button (never on the quiet refresh when coming back to the app, else it would keep coming back).
+          // The time the person takes to answer it is NOT counted as searching time.
+          if (force || start) {
+            const ok = await Promise.race([Location.enableNetworkProviderAsync().then(() => true, () => false), wait(90000, null)]);
+            if (ok === false) note('location: turn-on popup declined or not possible');
+          }
+          let on = true; try { on = await Location.hasServicesEnabledAsync(); } catch (e) {}
+          if (!on) why = 'off';
+          else {
+            try { pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }), wait(20000, null)]) || pos; } catch (e) {}
+            if (!pos) { try { pos = await Location.getLastKnownPositionAsync({}); } catch (e) {} }   // any age is better than nothing
+          }
+        }
         if (pos) {
           let name = 'Your location';
           try {
-            const g = await Promise.race([Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }), new Promise((r) => setTimeout(() => r(null), 4000))]);
+            const g = await Promise.race([Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }), wait(4000, null)]);
             const a = g && g[0]; if (a) name = a.city || a.district || a.subregion || a.region || name;
           } catch (e) {}
           res = { lat: Math.round(pos.coords.latitude * 1e4) / 1e4, lon: Math.round(pos.coords.longitude * 1e4) / 1e4, name, real: true };
-          locAt.current = Date.now();
+          locAt.current = Date.now(); why = '';
           setCompassPlace(res.lat, res.lon);
           AsyncStorage.setItem('wf_last_obs', JSON.stringify(res)).catch(() => {});
-        }
-        note('location: ' + (res ? 'got a position' : 'no position yet'));
+        } else if (!why) why = 'nofix';
+        note('location: ' + (res ? 'got a position' : 'no position (' + why + ')'));
       }
-    } catch (e) {}
+    } catch (e) { if (!why) why = 'nofix'; }
     locBusy.current = false;
-    run('(function(){try{var n=' + JSON.stringify(res) + ',f=' + (force ? 'true' : 'false') + ';if(n){var o=null;try{o=JSON.parse(localStorage.getItem("wf_obs")||"null");}catch(e){}if(f||!o||!o.manual){var same=o&&!o.manual&&Math.abs(o.lat-n.lat)<0.02&&Math.abs(o.lon-n.lon)<0.02&&o.name===n.name;if(f||!same){localStorage.setItem("wf_obs",JSON.stringify(n));if(f&&window.__wfObsChanged)window.__wfObsChanged();else window.dispatchEvent(new Event("wf-obs"));}}}if(window.__wfGpsCb){var c=window.__wfGpsCb;window.__wfGpsCb=null;c(n);}}catch(e){}})();true;');
+    const again = pendForce.current; pendForce.current = false;
+    // answer the waiting button now only if there is a position, or if no tapped check is about to run
+    const answer = !!res || !again;
+    run('(function(){try{var n=' + JSON.stringify(res) + ',why=' + JSON.stringify(why) + ',f=' + (force ? 'true' : 'false') + ';if(n){var o=null;try{o=JSON.parse(localStorage.getItem("wf_obs")||"null");}catch(e){}if(f||!o||!o.manual){var same=o&&!o.manual&&Math.abs(o.lat-n.lat)<0.02&&Math.abs(o.lon-n.lon)<0.02&&o.name===n.name;if(f||!same){localStorage.setItem("wf_obs",JSON.stringify(n));if(f&&window.__wfObsChanged)window.__wfObsChanged();else window.dispatchEvent(new Event("wf-obs"));}}}' + (answer ? 'if(window.__wfGpsCb){var c=window.__wfGpsCb;window.__wfGpsCb=null;c(n,why);}' : '') + '}catch(e){}})();true;');
     // location is off at the start of a session: open the place search so the person can pick their town
     if (start && !allowed) run('window.__wfAskPlace&&window.__wfAskPlace();true;');
+    if (again) setTimeout(() => { if (pushRef.current) pushRef.current(true); }, 50);
   }, [run, note]);
+  pushRef.current = pushLoc;
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
@@ -276,6 +305,7 @@ function Shell() {
     else if (m.t === 'alerts') schedule(m.list || []);
     else if (m.t === 'testAlert') testAlert();
     else if (m.t === 'gps') pushLoc(true);
+    else if (m.t === 'appSettings') Linking.openSettings().catch(() => {});
     else if (m.t === 'exit') BackHandler.exitApp();
     else if (m.t === 'log') note(m.s);
     else if (m.t === 'share') shareReport(m.s);

@@ -162,13 +162,15 @@ var labels=[],PV=[];var lk2=new THREE.Vector3(),tv2=new THREE.Vector3();
  // view state
  var V={az:o.az!=null?o.az:135,alt:o.alt!=null?o.alt:28,fov:o.fov||78,vaz:0,valt:0,auto:0,drag:false,t0:performance.now(),sid:o.sid||0};
  function _disp(){running=false;try{scene.traverse(function(ob){if(ob.geometry)ob.geometry.dispose();var m=ob.material;if(m){(Array.isArray(m)?m:[m]).forEach(function(mm){for(var k in mm){if(mm[k]&&mm[k].isTexture)mm[k].dispose();}if(mm.uniforms)for(var u in mm.uniforms){var v=mm.uniforms[u].value;if(v&&v.isTexture)v.dispose();}mm.dispose();});}});renderer.dispose();renderer.forceContextLoss();}catch(x){}}
- var ALTMIN=EARTH?-84:-4;var running=true,fn=o.onFrame||null,ptr={},pinch=0,fovT=V.fov,pf=null,pfT=0,pmx=0,pmy=0,zRate=9,lastMT=0;
+ var ALTMIN=EARTH?-84:-4;
+ // how far below the true horizon the drawn Earth's edge sits (the view is from o.earthH km up): stars show down to it
+ var DIP=EARTH?Math.acos(6371/(6371+(o.earthH||120)))/D:0;var running=true,fn=o.onFrame||null,ptr={},pinch=0,fovT=V.fov,pf=null,pfT=0,pmx=0,pmy=0,zRate=9,lastMT=0;
  function applyCam(){cam.rotation.y=-V.az*D;cam.rotation.x=V.alt*D;cam.fov=V.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);}
  var _rz=true;try{new ResizeObserver(function(){_rz=true;}).observe(canvas);}catch(e){}window.addEventListener('resize',function(){_rz=true;});function resize(){if(!_rz)return;_rz=false;var w=canvas.clientWidth||390,h=canvas.clientHeight||844;if(w!==W||h!==Hh){W=w;Hh=h;renderer.setSize(W,Hh,false);cam.aspect=W/Hh;cam.updateProjectionMatrix();}}
  if(o.interactive){
   var lastX=0,lastY=0,lastT=0,dscale=1;
   canvas.style.touchAction='none';
-  canvas.addEventListener('pointerdown',function(e){var r=canvas.getBoundingClientRect();dscale=W/(r.width||W);ptr[e.pointerId]={x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(x){}
+  canvas.addEventListener('pointerdown',function(e){fly=null;fovT=V.fov;/* a touch always takes over from a glide (closing a card zooms out): the sky never ignores the finger */var r=canvas.getBoundingClientRect();dscale=W/(r.width||W);ptr[e.pointerId]={x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId);}catch(x){}
    var ids=Object.keys(ptr);if(ids.length===1){V.drag=true;lastX=e.clientX;lastY=e.clientY;V.vaz=0;V.valt=0;lastMT=performance.now();}
    if(ids.length===2){var a=ptr[ids[0]],b=ptr[ids[1]];pinch=Math.hypot(a.x-b.x,a.y-b.y);pmx=(a.x+b.x)/2;pmy=(a.y+b.y)/2;pf={ox:(pmx-r.left)*dscale-W/2,oy:(pmy-r.top)*dscale-Hh/2};zRate=22;V.vaz=0;V.valt=0;}});
   canvas.addEventListener('pointermove',function(e){if(!ptr[e.pointerId])return;ptr[e.pointerId]={x:e.clientX,y:e.clientY};var ids=Object.keys(ptr);
@@ -182,7 +184,7 @@ var labels=[],PV=[];var lk2=new THREE.Vector3(),tv2=new THREE.Vector3();
    V.vaz=V.vaz*0.55+(-dx*dpp/dtm*16.67)*0.45;V.valt=V.valt*0.55+(dy*dpp/dtm*16.67)*0.45;});
   var up=function(e){delete ptr[e.pointerId];pinch=0;var ks=Object.keys(ptr);if(ks.length===0){V.drag=false;pf=null;zRate=9;if(performance.now()-lastMT>70){V.vaz=0;V.valt=0;}}else if(ks.length===1){lastX=ptr[ks[0]].x;lastY=ptr[ks[0]].y;V.vaz=0;V.valt=0;lastMT=performance.now();}};
   canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-  canvas.addEventListener('wheel',function(e){e.preventDefault();var r=canvas.getBoundingClientRect();dscale=W/(r.width||W);pf={ox:(e.clientX-r.left)*dscale-W/2,oy:(e.clientY-r.top)*dscale-Hh/2};zRate=9;clearTimeout(pfT);pfT=setTimeout(function(){if(!V.drag)pf=null;},400);fovT=Math.min(95,Math.max(7,fovT*Math.exp(e.deltaY*0.0015)));},{passive:false});
+  canvas.addEventListener('wheel',function(e){e.preventDefault();fly=null;var r=canvas.getBoundingClientRect();dscale=W/(r.width||W);pf={ox:(e.clientX-r.left)*dscale-W/2,oy:(e.clientY-r.top)*dscale-Hh/2};zRate=9;clearTimeout(pfT);pfT=setTimeout(function(){if(!V.drag)pf=null;},400);fovT=Math.min(95,Math.max(7,fovT*Math.exp(e.deltaY*0.0015)));},{passive:false});
  }
  var lastChk=0,lineSeen=0,tv=new THREE.Vector3(),lk=new THREE.Vector3();
  function checkLines(t){if(t-lastChk<0.12)return;lastChk=t;grp.updateMatrixWorld(true);cam.getWorldDirection(lk);var ch=false;
@@ -224,6 +226,7 @@ var labels=[],PV=[];var lk2=new THREE.Vector3(),tv2=new THREE.Vector3();
   setView:function(az,alt){V.az=az;V.alt=alt;},flyTo:function(az,alt,fov){fovT=fov||V.fov;fly={t:0,az0:V.az,alt0:V.alt,az1:az,alt1:Math.max(-30,Math.min(80,alt)),f0:V.fov,f1:fov||V.fov};V.auto=0;V.vaz=0;V.valt=0;},
   projectEq:function(ra,dec){var L=lstAt(tm),sL=Math.sin(L),cL=Math.cos(L),sl=Math.sin(LAT),cl=Math.cos(LAT);var e=eqVec(ra,dec,1);
    var w=[-sL*e[0]+cL*e[1], cl*cL*e[0]+cl*sL*e[1]+sl*e[2], sl*cL*e[0]+sl*sL*e[1]-cl*e[2]];return proj(w);},
+  horizonDip:function(){return DIP;},
   projectAz:function(az,alt){az*=D;alt*=D;return proj([Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt)]);},
   dispose:function(){_disp();}
  };

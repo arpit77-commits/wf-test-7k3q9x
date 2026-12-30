@@ -67,6 +67,8 @@
       return [{ src: PIMG[ic.a], l: -4, t: 38, w: big }, { src: PIMG[ic.b], l: ic.b === 'Saturn' ? 52 : 56, t: ic.b === 'Saturn' ? -2 : 4, w: ic.b === 'Saturn' ? 50 : 40 }];
     }
     if (ic.k === 'full' && PIMG.Moon) return [{ src: PIMG.Moon, l: 4, t: 4, w: 92 }];
+    // the space station: a picture made from NASA's 3D model of the ISS (NASA 3D Resources, free and without copyright)
+    if (ic.k === 'iss') return [{ src: './a/e_iss.png', l: 2, t: 2, w: 96 }];
     return [{ src: iconUrl(ic), l: 0, t: 0, w: 100 }];
   }
   function iconUrl(ic) { return 'data:image/svg+xml;utf8,' + encodeURIComponent(iconSvg(ic)); }

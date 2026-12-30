@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <title>You</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1797950204"></script>
-<script src="./support.js?v=1797950204"></script>
-<script src="./a/wishfall-ui6.js?v=1797950204"></script>
-<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
-<script src="./a/wishfall-astro3.js?v=1797950204"></script>
+<script src="./bridge.js?v=1798612809"></script>
+<script src="./support.js?v=1798612809"></script>
+<script src="./a/wishfall-ui6.js?v=1798612809"></script>
+<script src="./a/astronomy.browser.min.js?v=1798612809"></script>
+<script src="./a/wishfall-astro3.js?v=1798612809"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1797950204" rel="stylesheet">
+<link href="./outfit.css?v=1798612809" rel="stylesheet">
 </helmet>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:var(--wf-space);color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -45,7 +45,7 @@
 <div class="t-name">Wishfall 1.0</div>
 <div class="t-small i2" style="margin-top:6px">The Moon, planets and meteor showers are worked out on your phone for your place and time. Your location is never sent to us.</div>
 <div class="t-cap i3" style="margin-top:10px;line-height:1.5">Planet, Earth and Moon maps: Solar System Scope, CC BY 4.0, resized and reprojected for Wishfall.</div>
-<div class="t-cap i3" style="margin-top:6px;line-height:1.5">Milky Way: ESO/S. Brunier (CC BY 4.0), modified. Star data: d3-celestial and the HYG database (CC BY-SA 4.0). Sky maths: astronomy-engine. Place search: Open-Meteo, CC BY 4.0. Built with three.js and the Outfit font.</div>
+<div class="t-cap i3" style="margin-top:6px;line-height:1.5">Milky Way: ESO/S. Brunier (CC BY 4.0), modified. Space station model: NASA. Star data: d3-celestial and the HYG database (CC BY-SA 4.0). Sky maths: astronomy-engine. Place search: Open-Meteo, CC BY 4.0. Built with three.js and the Outfit font.</div>
 </div>
 
 </div>
@@ -74,6 +74,7 @@
 </button>
 </sc-for>
 <sc-if value="{{hasMsg}}" hint-placeholder-val="{{false}}"><div class="t-small i2" style="padding:20px 0;text-align:center">{{msg}}</div></sc-if>
+<sc-if value="{{showSettings}}" hint-placeholder-val="{{false}}"><button class="press" onClick="{{openSettings}}" style="display:block;margin:0 auto 12px;min-height:48px;padding:0 22px;border-radius:24px;border:1px solid var(--wf-edge-tap);background:rgba(26,31,50,.62);color:var(--wf-ink-1);font:inherit;font-size:16px">Open settings</button></sc-if>
 </div>
 </div>
 
@@ -105,7 +106,7 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { window.removeEventListener('message', this.onPick); clearTimeout(this.bgT); if (this.space) this.space.dispose(); clearTimeout(this.qT); clearTimeout(this.retry); clearTimeout(this.tabT); }
   search(v) {
-    const q = (v || '').trim(); clearTimeout(this.qT); this.setState({ q: q, err: '' });
+    const q = (v || '').trim(); clearTimeout(this.qT); this.setState({ q: q, err: '', why: '' });
     if (q.length < 2) { this.setState({ res: [], busy: false }); return; }
     this.setState({ busy: true });
     this.qT = setTimeout(() => {
@@ -124,9 +125,16 @@ class Component extends DCLogic {
       navDir: s.nav, tabAt: s.tabAt, onTab: () => { if (W) W.mark('tab', 'you'); }, toAlerts: () => { if (W) W.mark('fwd', 'you', 'You.dc.html'); },
       place: o.name, coords: fmt(o.lat, 'N', 'S') + ', ' + fmt(o.lon, 'E', 'W') + (o.manual ? (window.__wfTZ || (o.tz && o.tz !== (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })()) ? ' · times in ' + o.name + ' time' : '') : (o.real ? ' · from your phone' : '')),
       gpsLabel: s.locating ? 'Finding you…' : 'Use my phone\'s location',
-      useGps: () => { if (!WF) return; this.setState({ locating: true }); WF.useGps((n) => this.setState({ obs: n, locating: false, open: false }), () => this.setState({ locating: false, q: '', res: [], err: 'Could not get your location. Search for a place instead.' })); },
+      useGps: () => { if (!WF) return; this.setState({ locating: true }); WF.useGps((n) => this.setState({ obs: n, locating: false, open: false, why: '' }), (why) => this.setState({ locating: false, q: '', res: [], why: why || 'nofix', err: ({
+        blocked: 'Location is turned off for Wishfall. Tap Open settings, then Permissions, Location, and choose Allow. Or search for your town.',
+        denied: 'Wishfall needs location permission to find you. Tap the button again and choose Allow, or search for your town.',
+        off: 'Your phone\'s location is switched off. Turn it on (swipe down, tap Location), then tap the button again. Or search for your town.',
+        nofix: 'Could not find your position right now. Try again in a moment, or search for your town.'
+      })[why] || 'Could not find your position right now. Try again in a moment, or search for your town.' })); },
+      showSettings: s.why === 'blocked' && !!s.err,
+      openSettings: () => { try { const t = window.top; if (t && t.ReactNativeWebView) t.ReactNativeWebView.postMessage(JSON.stringify({ t: 'appSettings' })); } catch (e) {} this.setState({ why: '', err: '' }); },
       sheetOpen: s.open ? '1' : '0',
-      openEdit: () => { this.setState({ open: true, q: '', res: [], err: '' }); const e = document.getElementById('you_q'); if (e) e.value = ''; },
+      openEdit: () => { this.setState({ open: true, q: '', res: [], err: '', why: '' }); const e = document.getElementById('you_q'); if (e) e.value = ''; },
       closeEdit: () => this.setState({ open: false }),
       onQ: (e) => this.search(e.target.value),
       results: s.res.map((r) => ({ name: r.name, sub: r.sub, pick: () => { const n = { lat: r.lat, lon: r.lon, name: r.name, manual: true, tz: r.tz || '' }; if (WF) WF.setPlace(n); this.setState({ obs: n, open: false }); } })),

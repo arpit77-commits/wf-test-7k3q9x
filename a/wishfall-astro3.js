@@ -116,11 +116,38 @@ function evalShower(sh,o,now){
  var moonTxt=best.moonUp?('Moon is up ('+Math.round(best.ill*100)+'% lit)'):'Moon is down by then';
  return {sh:sh,id:sh.id,name:sh.name,score:score,verdict:verdict(score),label:label,inTxt:inTxt,days:days,best:best,bestTime:fmtTime(best.d),facing:cap(dirName(best.radAz)),moonTxt:moonTxt,rate:Math.round(best.rate),nightSamples:ns};
 }
+// Plans end when their night is over. A meteor shower plan is saved by name only, so the night it was made for is
+// remembered beside it (wf_plan_night); without this, a passed shower would turn into next year's and stay listed.
+// Other planned events (wf_plan_meta) end 12 hours after their time.
+function prunePlans(){try{
+ var ids=JSON.parse(localStorage.getItem('wf_plans')||'[]');if(!Array.isArray(ids))return;
+ var nights=JSON.parse(localStorage.getItem('wf_plan_night')||'{}')||{},meta=JSON.parse(localStorage.getItem('wf_plan_meta')||'{}')||{};
+ var now=Date.now(),keep=[],chP=false,chN=false,chM=false;
+ ids.forEach(function(id){
+  var sh=null;for(var i=0;i<SHOWERS.length;i++){if(SHOWERS[i].id===id){sh=SHOWERS[i];break;}}
+  if(sh){
+   var nt=new Date(sh.night[0],sh.night[1]-1,sh.night[2],20,0,0).getTime();
+   if(nights[id]==null){
+    // a plan from before nights were remembered: if this shower's next night is far away, its night has just passed
+    if(nt-now>300*86400000){chP=true;return;}
+    nights[id]=nt;chN=true;
+   }
+   if(now>nights[id]+14*3600000){chP=true;delete nights[id];chN=true;return;}   // over at 10 am the next morning
+   keep.push(id);
+  }else if(meta[id]&&meta[id].t&&now>meta[id].t+12*3600000){chP=true;delete meta[id];chM=true;}
+  else keep.push(id);
+ });
+ for(var k in nights){if(keep.indexOf(k)<0){delete nights[k];chN=true;}}
+ if(chP)localStorage.setItem('wf_plans',JSON.stringify(keep));
+ if(chN)localStorage.setItem('wf_plan_night',JSON.stringify(nights));
+ if(chM)localStorage.setItem('wf_plan_meta',JSON.stringify(meta));
+}catch(e){}}
+window.WFPrunePlans=prunePlans;
 function upcoming(o,now){now=now||new Date();var arr=[];for(var i=0;i<SHOWERS.length;i++){var e=evalShower(SHOWERS[i],o,now);if(e.days>=0)arr.push(e);}return arr;}
 function getObserver(cb){
  var o=DEF; try{var s=localStorage.getItem('wf_obs');if(s){var p=JSON.parse(s);if(p&&isFinite(p.lat)&&isFinite(p.lon))o=p;}}catch(e){}
  cb(o); if(o&&o.manual)return;
  try{ var _app=false;try{_app=!!(window.ReactNativeWebView||(window.top&&window.top.ReactNativeWebView));}catch(e){} if(!_app&&navigator.geolocation){ navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){},{timeout:5000,maximumAge:600000}); } }catch(e){}
 }
-window.WF={SHOWERS:SHOWERS,moonToday:moonToday,moonLight:moonLight,greeting:greeting,dateLine:dateLine,fmtTime:fmtTime,fmtWhen:fmtWhen,dirName:dirName,cap:cap,evalShower:evalShower,upcoming:upcoming,getObserver:getObserver,DEF:DEF,verdict:verdict,setPlace:function(o){try{localStorage.setItem('wf_obs',JSON.stringify(o));}catch(e){}},useGps:function(cb,fail){try{var _t=window.top;if(_t&&_t.ReactNativeWebView){_t.__wfGpsCb=function(n){if(n){cb(n);}else if(fail){fail();}};_t.ReactNativeWebView.postMessage(JSON.stringify({t:'gps'}));setTimeout(function(){if(_t.__wfGpsCb){_t.__wfGpsCb=null;if(fail)fail();}},20000);return;}}catch(e){}try{navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){if(fail)fail();},{timeout:8000,maximumAge:600000});}catch(e){if(fail)fail();}}};
+window.WF={SHOWERS:SHOWERS,moonToday:moonToday,moonLight:moonLight,greeting:greeting,dateLine:dateLine,fmtTime:fmtTime,fmtWhen:fmtWhen,dirName:dirName,cap:cap,evalShower:evalShower,upcoming:upcoming,getObserver:getObserver,DEF:DEF,verdict:verdict,setPlace:function(o){try{localStorage.setItem('wf_obs',JSON.stringify(o));}catch(e){}},useGps:function(cb,fail){try{var _t=window.top;if(_t&&_t.ReactNativeWebView){var mine=function(n,why){if(_t.__wfGpsCb!==mine)return;_t.__wfGpsCb=null;if(n){cb(n);}else if(fail){fail(why||'nofix');}};_t.__wfGpsCb=mine;_t.ReactNativeWebView.postMessage(JSON.stringify({t:'gps'}));setTimeout(function(){if(_t.__wfGpsCb===mine){mine(null,'nofix');}},150000);return;}}catch(e){}try{navigator.geolocation.getCurrentPosition(function(p){var n={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location',real:true};try{localStorage.setItem('wf_obs',JSON.stringify(n));}catch(e){}cb(n);},function(){if(fail)fail();},{timeout:8000,maximumAge:600000});}catch(e){if(fail)fail();}}};
 })();

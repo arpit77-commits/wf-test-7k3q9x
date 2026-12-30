@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <title>Sky</title>
 <style>html,body{margin:0;background:#04060f}</style>
-<script src="./bridge.js?v=1797950204"></script>
-<script src="./support.js?v=1797950204"></script>
-<script src="./a/wishfall-ui6.js?v=1797950204"></script>
-<script src="./a/three.min.js?v=1797950204"></script>
-<script src="./a/astronomy.browser.min.js?v=1797950204"></script>
-<script src="./a/wishfall-astro3.js?v=1797950204"></script>
-<script src="./a/wishfall-deep3.js?v=1797950204"></script><script src="./a/wishfall-sky19.js?v=1797950204"></script>
-<script src="./a/wishfall-ambience.js?v=1797950204"></script>
-<script src="./a/wishfall-planet.js?v=1797950204"></script>
+<script src="./bridge.js?v=1798612809"></script>
+<script src="./support.js?v=1798612809"></script>
+<script src="./a/wishfall-ui6.js?v=1798612809"></script>
+<script src="./a/three.min.js?v=1798612809"></script>
+<script src="./a/astronomy.browser.min.js?v=1798612809"></script>
+<script src="./a/wishfall-astro3.js?v=1798612809"></script>
+<script src="./a/wishfall-deep3.js?v=1798612809"></script><script src="./a/wishfall-sky19.js?v=1798612809"></script>
+<script src="./a/wishfall-ambience.js?v=1798612809"></script>
+<script src="./a/wishfall-planet.js?v=1798612809"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link href="./outfit.css?v=1797950204" rel="stylesheet">
+<link href="./outfit.css?v=1798612809" rel="stylesheet">
 </helmet><style>#lb_sirius,#lb_rigel,#lb_aldeb,#lb_procyon,#lb_capella{display:none!important}</style>
 <div class="wf-page" data-nav="{{navDir}}" style="position:relative;width:390px;height:844px;overflow:hidden;background:#03040b;color:var(--wf-ink-1);font-family:'Outfit',sans-serif">
 
@@ -185,7 +185,7 @@ class Component extends DCLogic {
           { const ep = document.getElementById('ep_pin'); if (ep) { const p = api.projectAz(0, -90); if (p.vis && p.y > 120 && p.y < 700 && self.lblO > 0.5) { ep.style.display = 'block'; ep.style.opacity = 1; ep.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + (p.y + 34).toFixed(1) + 'px,0) translate(-50%,0)'; } else { ep.style.opacity = 0; } } }
           if (!self.gA) { const E = 0.40909; self.gA = []; [30, 120, 210, 300].forEach((r) => self.gA.push({ k: 'eq', ra: r, dec: 0 })); [75, 165, 255, 345].forEach((lam) => { const l = lam * Math.PI / 180; self.gA.push({ k: 'ec', ra: Math.atan2(Math.sin(l) * Math.cos(E), Math.cos(l)) * 180 / Math.PI, dec: Math.asin(Math.sin(l) * Math.sin(E)) * 180 / Math.PI, lam: lam }); }); }
           self.gA.forEach((g, n) => { const el = document.getElementById('gl_' + n); if (!el) return; const p = api.projectEq(g.ra, g.dec); let on = p.vis && self.lblO > 0.5 && p.x > 40 && p.x < 350 && p.y > 130 && p.y < 520 && api.eqAz(g.ra, g.dec).alt > 5; if (!on) { el.style.opacity = 0; return; } let q; if (g.k === 'eq') q = api.projectEq(g.ra + 1.5, 0); else { const l = (g.lam + 1.5) * Math.PI / 180; q = api.projectEq(Math.atan2(Math.sin(l) * 0.91748, Math.cos(l)) * 180 / Math.PI, Math.asin(Math.sin(l) * 0.39777) * 180 / Math.PI); } let ang = q && q.vis ? Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI : 0; if (ang > 90) ang -= 180; if (ang < -90) ang += 180; el.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0) rotate(' + ang.toFixed(1) + 'deg) translate(-50%,-135%)'; el.style.opacity = 1; });
-          for (let i = 0; i < 6; i++) { const el = plEls[i] || (plEls[i] = document.getElementById('pl_' + i)); const o = objs.filter((x) => x.pl === i)[0]; if (!el) continue; if (o && o.alt > 1) { const p = api.projectEq(o.ra, o.dec); if (p.vis) { if (i === 0) window.__moonPin && window.__moonPin(p, api, self); el.style.display = 'block'; el.style.opacity = lo; el.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)'; } else el.style.display = 'none'; } else el.style.display = 'none'; }
+          for (let i = 0; i < 6; i++) { const el = plEls[i] || (plEls[i] = document.getElementById('pl_' + i)); const o = objs.filter((x) => x.pl === i)[0]; if (!el) continue; const dip = api.horizonDip ? api.horizonDip() : 0; if (o && o.alt > (dip > 1 ? -(dip - 0.5) : (i === 0 ? -0.3 : 0))) { const p = api.projectEq(o.ra, o.dec); if (p.vis) { if (i === 0) window.__moonPin && window.__moonPin(p, api, self); el.style.display = 'block'; el.style.opacity = lo; el.style.transform = 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,0)'; } else el.style.display = 'none'; } else el.style.display = 'none'; }
           { const SL = self.sl || (self.sl = (function () { const h = document.createElement('div'); h.setAttribute('aria-hidden', 'true'); h.style.cssText = 'position:absolute;left:0;top:0;width:390px;height:var(--wf-h,844px);pointer-events:none;overflow:hidden'; (function (cv) { cv.parentNode.insertBefore(h, cv.nextSibling); })(document.getElementById('skycv')); return { h: h, e: {}, a: {} }; })());
             const MAJ = { sir: 1, can: 1, arc: 1, veg: 1, cap: 1, rig: 1, pro: 1, alt: 1, ald: 1, ant: 1, spi: 1, den: 1, fom: 1, pol: 1, bet: 1, reg: 1, pol2: 1, cas: 1, acr: 1, rig2: 1, ach: 1 };
             const lim = (self.state.card && self.state.mode === 'explore' ? 744 - (self._cardH || 176) - 28 : 690) + (window.__wfDH || 0);
@@ -436,7 +436,7 @@ class Component extends DCLogic {
     this.setFollow(false);
     if (this.sky && this.state.selCon == null && !this.prevFov) this.prevFov = this.sky.V.fov;
     this.setState({ sel: o.id, selCon: null, card: true, search: false });
-    if (this.sky) { this.sky.clearSelect(); const fv = zoom && o.pl >= 0 ? 46 : this.sky.V.fov; this.sky.flyTo(o.az, o.alt >= 0 ? this.viewAlt(o.alt, fv) : 14, fv); }
+    if (this.sky) { this.sky.clearSelect(); const fv = zoom && o.pl >= 0 ? 46 : this.sky.V.fov; const dip = this.sky.horizonDip ? this.sky.horizonDip() : 0; const seen = o.alt >= (dip > 1 ? -(dip - 0.5) : 0); this.sky.flyTo(o.az, seen ? this.viewAlt(o.alt, fv) : 14, fv); }
   }
   // the card title shrinks just enough that the tag next to it (and the close button) always fit in full
   titleSize(name, tag) {
@@ -618,6 +618,7 @@ class Component extends DCLogic {
   }
   closeLens() {
     const cv = document.getElementById('lens_cv'); if (cv) cv.classList.remove('on');
+    if (this.lp && this.lp.stop) this.lp.stop();   // stop drawing the planet at once (it fades out still), so the sky gets the phone's full power back
     this.setState({ lens: null }); clearTimeout(this.lensT);
     this.lensT = setTimeout(() => { if (this.lp) { this.lp.dispose(); this.lp = null; } }, 700);
   }
